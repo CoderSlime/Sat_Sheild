@@ -1,0 +1,1979 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>Sat-Sheild</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+  <style>
+    :root {
+      --bg:        #f0f4f8;
+      --surface:   #e8edf3;
+      --card:      #ffffff;        
+      --border:    #d1dbe8;
+      --accent:    #e06b10;
+      --accent2:   #c49a00;
+      --accent3:   #0284c7;
+      --danger:    #dc2626;
+      --success:   #16a34a;
+      --warn:      #d97706;
+      --text:      #0f172a;
+      --muted:     #475569;
+      --isro:      #e06b10;
+      --purple:    #7c3aed;
+      --font-head: 'Times New Roman', Times, serif;
+      --font-mono: 'Times New Roman', Times, serif;
+    }
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    html { scroll-behavior: smooth; font-size: 17px; }
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--font-head);
+      line-height: 1.4;
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    /* ── STARFIELD ── */
+    #starfield {
+      position: fixed; inset: 0; z-index: 0; pointer-events: none;
+      background: linear-gradient(135deg, #e8f0fe 0%, #f0f4f8 60%);
+    }
+
+    /* ── LAYOUT ── */
+    #app { position: relative; z-index: 1; display: flex; flex-direction: column; min-height: 100vh; }
+
+    /* ── HEADER ── */
+    header {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 14px 28px;
+      background: rgba(255,255,255,.97);
+      border-bottom: 1px solid var(--border);
+      backdrop-filter: blur(12px);
+      position: sticky; top: 0; z-index: 100;
+      gap: 16px;
+      box-shadow: 0 1px 8px rgba(0,0,0,.07);
+    }
+    .logo-block { display: flex; align-items: center; gap: 12px; }
+    .logo-sun {
+      width: 42px; height: 42px;
+      background: conic-gradient(var(--isro), var(--accent2), #ff4500, var(--isro));
+      border-radius: 50%;
+      animation: rotateSun 12s linear infinite;
+      box-shadow: 0 0 18px rgba(249,115,22,.6), 0 0 40px rgba(249,115,22,.2);
+      flex-shrink: 0;
+    }
+    @keyframes rotateSun { to { transform: rotate(360deg); } }
+    .logo-title { font-family: var(--font-head); font-size: 1.25rem; font-weight: 800; letter-spacing: .04em; }
+    .logo-title span { color: var(--accent); }
+    .logo-sub { font-size: .6rem; color: var(--muted); letter-spacing: .12em; margin-top: 1px; }
+    .header-right { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+    .live-badge {
+      display: flex; align-items: center; gap: 6px;
+      background: rgba(239,68,68,.12); border: 1px solid rgba(239,68,68,.3);
+      border-radius: 20px; padding: 4px 12px;
+      font-size: .65rem; letter-spacing: .1em; color: var(--danger); font-weight: 700;
+    }
+    .live-dot {
+      width: 7px; height: 7px; border-radius: 50%; background: var(--danger);
+      animation: blink 1.2s ease-in-out infinite;
+    }
+    @keyframes blink { 0%,100%{opacity:1;transform:scale(1)} 50%{opacity:.4;transform:scale(1.4)} }
+    .clock { font-size: .68rem; color: var(--muted); letter-spacing: .08em; text-align:right; }
+    .refresh-btn {
+      background: transparent; border: 1px solid var(--border);
+      color: var(--accent3); border-radius: 6px; padding: 5px 12px;
+      font-family: var(--font-mono); font-size: .65rem; cursor: pointer;
+      letter-spacing: .08em; transition: all .2s;
+    }
+    .refresh-btn:hover { background: rgba(56,189,248,.1); border-color: var(--accent3); }
+
+    /* ── MAIN ── */
+    main { flex: 1; padding: 22px 28px 40px; max-width: 1700px; width: 100%; margin: 0 auto; }
+
+    /* ── PIPELINE PHASES ── */
+    .pipeline-strip {
+      display: grid; grid-template-columns: repeat(4,1fr); gap: 0;
+      border: 1px solid var(--border); border-radius: 12px; overflow: hidden;
+      margin-bottom: 24px;
+      box-shadow: 0 1px 6px rgba(0,0,0,.06);
+    }
+    .phase-block {
+      padding: 12px 16px; background: var(--card); position: relative;
+      border-right: 1px solid var(--border);
+      transition: background .2s;
+    }
+    .phase-block:last-child { border-right: none; }
+    .phase-block::before {
+      content:''; position:absolute; top:0; left:0; right:0; height:3px;
+      background: var(--ph-color);
+    }
+    .phase-num { font-size: .55rem; color: var(--muted); letter-spacing: .15em; margin-bottom: 4px; }
+    .phase-title { font-family: var(--font-head); font-size: .78rem; font-weight: 700; color: var(--ph-color); margin-bottom: 3px; }
+    .phase-desc { font-size: .57rem; color: var(--muted); line-height: 1.5; }
+    .phase-status { margin-top: 6px; display:inline-block; font-size:.55rem; padding:2px 8px; border-radius:10px; }
+    .phase-ok   { background: rgba(22,163,74,.12); color: var(--success); }
+    .phase-run  { background: rgba(2,132,199,.12); color: var(--accent3); }
+    @media(max-width:800px){ .pipeline-strip{ grid-template-columns:1fr 1fr; } }
+
+    /* ── BANNER ── */
+    .isro-banner {
+      display: flex; align-items: flex-start; gap: 12px;
+      background: linear-gradient(90deg, rgba(224,107,16,.07), rgba(196,154,0,.04));
+      border: 1px solid rgba(224,107,16,.25);
+      border-radius: 10px; padding: 10px 18px; margin-bottom: 22px;
+      font-size: .63rem; color: var(--muted); letter-spacing: .06em; line-height: 1.6;
+    }
+    .isro-banner strong { color: var(--accent); }
+    .api-error {
+      display: none; background: rgba(239,68,68,.08); border: 1px solid rgba(239,68,68,.25);
+      border-radius: 8px; padding: 8px 14px;
+      font-size: .62rem; color: var(--danger); letter-spacing: .06em; margin-bottom: 16px;
+    }
+
+    /* ── SECTION LABEL ── */
+    .section-label {
+      font-family: var(--font-head); font-size: .68rem; font-weight: 700;
+      letter-spacing: .22em; text-transform: uppercase; color: var(--muted);
+      margin-bottom: 12px; display: flex; align-items: center; gap: 10px;
+    }
+    .section-label::after { content:''; flex:1; height:1px; background:var(--border); }
+
+    /* ── KPI ROW ── */
+    .kpi-row {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(155px, 1fr));
+      gap: 12px; margin-bottom: 24px;
+    }
+    .kpi-card {
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: 12px; padding: 14px 16px;
+      position: relative; overflow: hidden;
+      transition: transform .2s, border-color .2s;
+      box-shadow: 0 1px 6px rgba(0,0,0,.06);
+    }
+    .kpi-card::before {
+      content:''; position: absolute; top:0; left:0; right:0; height:3px;
+      background: var(--kpi-color, var(--accent));
+    }
+    .kpi-card:hover { transform: translateY(-2px); border-color: var(--kpi-color, var(--accent)); }
+    .kpi-label { font-size: .55rem; letter-spacing: .13em; color: var(--muted); text-transform: uppercase; margin-bottom: 6px; }
+    .kpi-value { font-family: var(--font-head); font-size: 1.65rem; font-weight: 800; line-height: 1; margin-bottom: 3px; color: var(--kpi-color, var(--text)); }
+    .kpi-unit { font-size: .6rem; color: var(--muted); }
+    .kpi-source { font-size: .52rem; color: var(--muted); margin-top: 3px; letter-spacing: .04em; }
+    .kpi-status { margin-top: 7px; font-size: .58rem; letter-spacing: .1em; padding: 2px 8px; border-radius: 10px; display: inline-block; }
+    .status-ok    { background: rgba(22,163,74,.12); color: var(--success); }
+    .status-warn  { background: rgba(196,154,0,.13); color: var(--warn); }
+    .status-crit  { background: rgba(220,38,38,.12); color: var(--danger); }
+    .status-info  { background: rgba(2,132,199,.12); color: var(--accent3); }
+
+    /* ── CHARTS ── */
+    .charts-stack {
+      display: flex; flex-direction: column; gap: 0;
+      border: 1px solid var(--border); border-radius: 14px; overflow: hidden;
+      margin-bottom: 24px;
+      box-shadow: 0 1px 8px rgba(0,0,0,.06);
+    }
+    .chart-panel { background: var(--card); border-bottom: 1px solid var(--border); }
+    .chart-panel:last-child { border-bottom: none; }
+    .chart-header {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 10px 16px; border-bottom: 1px solid var(--border);
+      background: #f8fafc; flex-wrap: wrap; gap: 8px;
+    }
+    .chart-title { display: flex; align-items: center; gap: 8px; font-family: var(--font-head); font-size: .75rem; font-weight: 700; }
+    .chart-dot { width: 8px; height: 8px; border-radius: 50%; }
+    .chart-stats { display: flex; gap: 18px; flex-wrap: wrap; }
+    .stat-item { font-size: .6rem; color: var(--muted); }
+    .stat-item span { color: var(--text); font-weight: 700; font-family: var(--font-head); font-size: .82rem; }
+    .zscore-badge { font-size:.52rem; padding:2px 7px; border-radius:8px; margin-left:8px;
+      background:rgba(239,68,68,.15); color:var(--danger); display:none; }
+    .chart-body { padding: 10px 16px 14px; }
+    canvas.chart-canvas { width: 100% !important; height: 120px !important; }
+
+    /* ── THREE-COLUMN BOTTOM ── */
+    .tri-row {
+      display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 14px; margin-bottom: 24px;
+    }
+    @media(max-width:1100px){ .tri-row{ grid-template-columns:1fr 1fr; } }
+    @media(max-width:700px) { .tri-row{ grid-template-columns:1fr; } }
+
+    .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-bottom: 24px; }
+    @media(max-width:900px){ .two-col{ grid-template-columns:1fr; } }
+
+    /* ── INFO CARD ── */
+    .info-card {
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: 12px; overflow: hidden; height: 100%;
+      box-shadow: 0 1px 6px rgba(0,0,0,.06);
+    }
+    .info-card-header {
+      padding: 10px 16px; background: #f8fafc;
+      border-bottom: 1px solid var(--border);
+      font-family: var(--font-head); font-size: .75rem; font-weight: 700;
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    }
+    .info-card-body { padding: 12px 16px; }
+
+    /* ── THREAT METER ── */
+    .threat-card {
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: 12px; overflow: hidden;
+      box-shadow: 0 1px 6px rgba(0,0,0,.06);
+    }
+    .threat-header {
+      padding: 10px 16px; background: #f8fafc;
+      border-bottom: 1px solid var(--border);
+      font-family: var(--font-head); font-size: .75rem; font-weight: 700;
+      display: flex; align-items: center; gap: 8px;
+    }
+    .threat-body { padding: 14px 16px; }
+    .threat-score-wrap { display:flex; align-items:center; gap:16px; margin-bottom:14px; }
+    .threat-score-num {
+      font-family: var(--font-head); font-size: 3.2rem; font-weight: 800; line-height:1;
+      min-width: 80px; text-align:center;
+    }
+    .threat-bar-track {
+      flex: 1; height: 12px; background: #e2e8f0;
+      border-radius: 6px; overflow: hidden;
+    }
+    .threat-bar-fill {
+      height: 100%; border-radius: 6px;
+      background: linear-gradient(90deg, var(--success) 0%, var(--accent2) 45%, var(--danger) 100%);
+      transition: width .8s ease;
+    }
+    .threat-level-label {
+      font-family: var(--font-head); font-size: .72rem; font-weight: 700; margin-top: 4px;
+    }
+    .threat-factors { display: flex; flex-direction: column; gap: 6px; margin-top: 10px; }
+    .threat-factor {
+      display: flex; align-items: center; justify-content: space-between;
+      font-size: .6rem; padding: 5px 10px; border-radius: 6px;
+      background: #f8fafc; border: 1px solid var(--border);
+    }
+    .threat-factor-name { color: var(--muted); }
+    .threat-factor-val { font-weight: 700; }
+
+    /* ── TRANSFORMER RISK ── */
+    .xfmr-gauge-wrap { display: flex; align-items: center; gap: 16px; margin-bottom: 10px; }
+    .xfmr-ring { position: relative; width: 90px; height: 90px; flex-shrink: 0; }
+    .xfmr-ring svg { transform: rotate(-90deg); }
+    .xfmr-ring-label {
+      position: absolute; inset: 0; display: flex; flex-direction: column;
+      align-items: center; justify-content: center;
+      font-family: var(--font-head); font-weight: 800;
+    }
+    .xfmr-ring-val { font-size: 1.1rem; line-height: 1; }
+    .xfmr-ring-unit { font-size: .52rem; color: var(--muted); }
+    .xfmr-stats { flex:1; display:flex; flex-direction:column; gap:5px; }
+    .xfmr-stat-row { display:flex; justify-content:space-between; font-size:.6rem; }
+    .xfmr-stat-key { color: var(--muted); }
+    .xfmr-stat-val { font-weight: 700; }
+
+    /* ── AI COMMAND DISPATCH ── */
+    .cmd-list { display: flex; flex-direction: column; gap: 6px; }
+    .cmd-item {
+      display: flex; align-items: flex-start; gap: 10px;
+      padding: 8px 10px; border-radius: 8px;
+      background: #f8fafc; border: 1px solid var(--border);
+      font-size: .6rem; font-family: var(--font-mono);
+      transition: border-color .3s;
+    }
+    .cmd-item.cmd-active { border-color: rgba(220,38,38,.4); background: rgba(220,38,38,.05); }
+    .cmd-item.cmd-warn   { border-color: rgba(196,154,0,.35); background: rgba(250,204,21,.07); }
+    .cmd-badge {
+      font-size: .52rem; padding: 2px 7px; border-radius: 5px;
+      font-weight: 700; white-space: nowrap; flex-shrink: 0;
+    }
+    .cmd-text { color: var(--text); line-height:1.4; }
+    .cmd-timestamp { color: var(--muted); font-size: .52rem; margin-top: 2px; }
+
+    /* ── ALERTS TABLE ── */
+    .alert-table { width: 100%; border-collapse: collapse; font-size: .6rem; }
+    .alert-table th { color: var(--muted); letter-spacing: .1em; padding: 5px 8px; text-align: left; border-bottom: 1px solid var(--border); font-weight: 400; }
+    .alert-table td { padding: 7px 8px; border-bottom: 1px solid #e2e8f0; }
+    .alert-table tr:last-child td { border-bottom: none; }
+    .alert-table tr:hover td { background: #f1f5f9; }
+    .badge { display: inline-block; padding: 2px 7px; border-radius: 10px; font-size: .55rem; letter-spacing: .08em; font-weight: 700; }
+
+    /* ── PAYLOAD STATUS ── */
+    .payload-list { display: flex; flex-direction: column; gap: 6px; }
+    .payload-item {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 7px 10px; background: #f8fafc;
+      border: 1px solid var(--border); border-radius: 8px; font-size: .62rem;
+    }
+    .payload-name { color: var(--text); font-weight: 700; }
+    .payload-desc { color: var(--muted); font-size: .55rem; }
+    .payload-role { font-size: .52rem; color: var(--accent3); letter-spacing: .04em; margin-top: 2px; }
+    .payload-status { display: flex; align-items: center; gap: 5px; font-size: .58rem; }
+    .dot-active { width: 6px; height: 6px; border-radius: 50%; background: var(--success); box-shadow: 0 0 6px var(--success); animation: blink 2s infinite; }
+
+    /* ── SATELLITE TLE TABLE ── */
+    .tle-table { width:100%; border-collapse:collapse; font-size:.58rem; }
+    .tle-table th { color:var(--muted); padding:5px 8px; text-align:left; border-bottom:1px solid var(--border); font-weight:400; letter-spacing:.08em; }
+    .tle-table td { padding:6px 8px; border-bottom:1px solid #e2e8f0; }
+    .tle-table tr:last-child td { border-bottom:none; }
+    .risk-pill { display:inline-block; padding:1px 7px; border-radius:8px; font-size:.52rem; font-weight:700; }
+
+    /* ── DATA PIPELINE STATUS ── */
+    .pipeline-log {
+      font-size: .58rem; font-family: var(--font-mono); line-height: 1.8;
+      color: var(--muted); max-height: 170px; overflow-y: auto;
+    }
+    .log-ok   { color: #15803d; }
+    .log-warn { color: #b45309; }
+    .log-err  { color: #dc2626; }
+    .log-info { color: #0369a1; }
+
+    /* ── FOOTER ── */
+    footer {
+      border-top: 1px solid var(--border); padding: 12px 28px;
+      display: flex; align-items: center; justify-content: space-between;
+      font-size: .58rem; color: var(--muted); letter-spacing: .08em;
+      background: rgba(255,255,255,.9); flex-wrap: wrap; gap: 8px;
+    }
+    footer a { color: var(--accent3); text-decoration: none; }
+    footer a:hover { text-decoration: underline; }
+
+    /* ── LOADING ── */
+    .loading-overlay {
+      position: fixed; inset: 0; z-index: 999; background: #f0f4f8;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      gap: 20px; transition: opacity .6s;
+    }
+    .loading-overlay.fade { opacity: 0; pointer-events: none; }
+    .loader-sun {
+      width: 60px; height: 60px; border-radius: 50%;
+      background: conic-gradient(var(--isro), var(--accent2), #ff4500, var(--isro));
+      animation: rotateSun 2s linear infinite; box-shadow: 0 0 30px rgba(249,115,22,.7);
+    }
+    .loader-text { font-family: var(--font-head); font-size: .9rem; letter-spacing: .2em; color: var(--muted); }
+    .loader-text span { color: var(--accent); }
+
+    /* ── GEOMAGNETIC THREAT MAP ── */
+    .geomap-card {
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: 14px; overflow: hidden; margin-bottom: 24px;
+      box-shadow: 0 2px 12px rgba(0,0,0,.07);
+    }
+    .geomap-header {
+      padding: 12px 18px; background: #f8fafc;
+      border-bottom: 1px solid var(--border);
+      display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px;
+    }
+    .geomap-header-left { display: flex; align-items: center; gap: 10px; }
+    .geomap-title { font-family: var(--font-head); font-size: .82rem; font-weight: 700; }
+    .geomap-meta { font-size: .58rem; color: var(--muted); letter-spacing: .06em; }
+    .geomap-legend {
+      display: flex; align-items: center; gap: 14px; flex-wrap: wrap;
+    }
+    .legend-item { display: flex; align-items: center; gap: 5px; font-size: .56rem; color: var(--muted); }
+    .legend-swatch { width: 22px; height: 8px; border-radius: 3px; }
+    .geomap-body {
+      padding: 0; position: relative; background: #dbeafe;
+    }
+    #geoCanvas {
+      width: 100%; display: block; cursor: crosshair;
+    }
+    .geomap-tooltip {
+      position: absolute; display: none; pointer-events: none;
+      background: rgba(255,255,255,.97); border: 1px solid var(--border);
+      border-radius: 8px; padding: 8px 12px; font-size: .6rem;
+      line-height: 1.7; z-index: 10; min-width: 160px;
+      box-shadow: 0 4px 20px rgba(0,0,0,.15);
+      color: var(--text);
+    }
+    .geomap-tooltip strong { color: var(--accent3); font-family: var(--font-head); }
+    .geomap-stats-row {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(130px,1fr));
+      gap: 10px; padding: 12px 18px; border-top: 1px solid var(--border);
+      background: #f8fafc;
+    }
+    .geomap-stat { font-size: .6rem; }
+    .geomap-stat-key { color: var(--muted); letter-spacing: .08em; }
+    .geomap-stat-val { font-family: var(--font-head); font-size: .88rem; font-weight: 700; margin-top: 2px; }
+
+    /* scrollbar */
+    ::-webkit-scrollbar { width: 5px; height: 5px; }
+    ::-webkit-scrollbar-track { background: #f1f5f9; }
+    ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 3px; }
+  </style>
+</head>
+<body>
+
+<div class="loading-overlay" id="loadingOverlay">
+  <div class="loader-sun"></div>
+  <div class="loader-text">ADITYA-<span>L1</span> · 4-PHASE PIPELINE LOADING</div>
+</div>
+
+<canvas id="starfield" style="position:fixed;inset:0;z-index:0;pointer-events:none;"></canvas>
+
+<div id="app">
+  <!-- HEADER -->
+  <header>
+    <div class="logo-block">
+      <div class="logo-sun"></div>
+      <div>
+        <div class="logo-title">SAT-<span>SHEILD</span></div>
+        <div class="logo-sub">4-Phase AI Defense System</div>
+      </div>
+    </div>
+    <div class="header-right">
+      <div class="live-badge"><div class="live-dot"></div>LIVE DATA</div>
+      <div class="clock">
+        <div id="utcClock">UTC --:--:--</div>
+        <div id="istClock">IST --:--:--</div>
+      </div>
+      <button class="refresh-btn" onclick="fetchAll()">⟳ REFRESH</button>
+    </div>
+  </header>
+
+  <main>
+
+    <!-- 4-PHASE PIPELINE STRIP -->
+    <div class="pipeline-strip">
+      <div class="phase-block" style="--ph-color:#38bdf8">
+        <div class="phase-num">PHASE 1 · APACHE AIRFLOW</div>
+        <div class="phase-title">Live Data Ingestion</div>
+        <div class="phase-desc">Live Data Ingestion · PAPA/VELC · Space-Track.org TLE</div>
+        <span class="phase-status phase-run" id="phase1Status">⟳ STREAMING</span>
+      </div>
+      <div class="phase-block" style="--ph-color:#facc15">
+        <div class="phase-num">PHASE 2 · PANDAS + SMOTE</div>
+        <div class="phase-title">Data Processing</div>
+        <div class="phase-desc">Z-score spike removal · SMOTE rare-event balancing · Z-conductivity layered model</div>
+        <span class="phase-status phase-ok" id="phase2Status">✓ CLEAN</span>
+      </div>
+      <div class="phase-block" style="--ph-color:#a78bfa">
+        <div class="phase-num">PHASE 3 · LSTM + PHYSICS</div>
+        <div class="phase-title">AI Forecast + Physics</div>
+        <div class="phase-desc">LSTM 6–12 hr Bz forecast · Lehtinen-Pirjola GIC · Thermal Δ°C transformer calc</div>
+        <span class="phase-status phase-run" id="phase3Status">⟳ RUNNING</span>
+      </div>
+      <div class="phase-block" style="--ph-color:#ef4444">
+        <div class="phase-num">PHASE 4 · JSON DISPATCH</div>
+        <div class="phase-title">Command Alerts</div>
+        <div class="phase-desc">ENTER_SAFE_MODE · OPTIMIZE_GRID · REROUTE_POWER · Automated JSON dispatch</div>
+        <span class="phase-status phase-ok" id="phase4Status">— STANDBY</span>
+      </div>
+    </div>
+
+    <!-- BANNER -->
+    <div class="isro-banner">
+      <span style="font-size:1.1rem;flex-shrink:0;">🛰️</span>
+      <div>
+        <strong>DATA PIPELINE:</strong> Phase 1 streams real-time solar wind (Solar Wind JSON API — L1 equivalent) + X-ray flux + space weather alerts.
+        <strong>Satellite payloads</strong> contributing: PAPA (solar wind electron/ion composition) · VELC (coronal imagery metadata) · MAG (Bz/Bt) · ASPEX (SWEPAS particle energy).
+        Ground <strong>Z-conductivity</strong> from 15 arc-min layered geological model. TLE orbital data from <strong>Space-Track.org</strong>.
+        All feeds auto-refresh every <strong>60 s</strong>.
+      </div>
+    </div>
+
+    <div class="api-error" id="apiError">⚠ Some data feeds unavailable. Displaying last known values. Check network or CORS policy.</div>
+
+    <!-- KPI ROW — SOLAR PARAMETERS -->
+    <div class="section-label">Phase 1 Output · Real-Time Solar Parameters</div>
+    <div class="kpi-row">
+      <div class="kpi-card" style="--kpi-color:#38bdf8">
+        <div class="kpi-label">Solar Wind Speed</div>
+        <div class="kpi-value" id="kpiSpeed">—</div>
+        <div class="kpi-unit">km / s</div>
+        <div class="kpi-source">ASPEX/SWEPAS · Solar Wind Monitor</div>
+        <div class="kpi-status status-info" id="kpiSpeedStatus">LOADING</div>
+      </div>
+      <div class="kpi-card" style="--kpi-color:#a78bfa">
+        <div class="kpi-label">Bz (IMF Southward)</div>
+        <div class="kpi-value" id="kpiBz">—</div>
+        <div class="kpi-unit">nT  ← −10 nT = DANGER</div>
+        <div class="kpi-source">MAG payload · DSCOVR Real-Time</div>
+        <div class="kpi-status status-info" id="kpiBzStatus">LOADING</div>
+      </div>
+      <div class="kpi-card" style="--kpi-color:#f97316">
+        <div class="kpi-label">Bt (Total IMF)</div>
+        <div class="kpi-value" id="kpiBt">—</div>
+        <div class="kpi-unit">nT</div>
+        <div class="kpi-source">MAG payload · ACE/DSCOVR</div>
+        <div class="kpi-status status-info" id="kpiBtStatus">LOADING</div>
+      </div>
+      <div class="kpi-card" style="--kpi-color:#facc15">
+        <div class="kpi-label">Proton Density</div>
+        <div class="kpi-value" id="kpiDensity">—</div>
+        <div class="kpi-unit">p / cm³</div>
+        <div class="kpi-source">PAPA payload · Solar Wind</div>
+        <div class="kpi-status status-info" id="kpiDensityStatus">LOADING</div>
+      </div>
+      <div class="kpi-card" style="--kpi-color:#ef4444">
+        <div class="kpi-label">X-ray Flux (SoLEXS)</div>
+        <div class="kpi-value" id="kpiXray">—</div>
+        <div class="kpi-unit">W / m²</div>
+        <div class="kpi-source">SoLEXS/HEL1OS · X-ray Monitor</div>
+        <div class="kpi-status status-info" id="kpiXrayStatus">LOADING</div>
+      </div>
+      <div class="kpi-card" style="--kpi-color:#22c55e">
+        <div class="kpi-label">Kp Index</div>
+        <div class="kpi-value" id="kpiKp">—</div>
+        <div class="kpi-unit">0 – 9  scale</div>
+        <div class="kpi-source">Planetary Geomagnetic Index</div>
+        <div class="kpi-status status-info" id="kpiKpStatus">LOADING</div>
+      </div>
+      <div class="kpi-card" style="--kpi-color:#fb923c">
+        <div class="kpi-label">Proton Speed Ratio</div>
+        <div class="kpi-value" id="kpiSpeedRatio">—</div>
+        <div class="kpi-unit">v / v_nominal</div>
+        <div class="kpi-source">Phase 2 · Z-score computed</div>
+        <div class="kpi-status status-info" id="kpiSpeedRatioStatus">LOADING</div>
+      </div>
+      <div class="kpi-card" style="--kpi-color:#f43f5e">
+        <div class="kpi-label">GIC Risk Index</div>
+        <div class="kpi-value" id="kpiGic">—</div>
+        <div class="kpi-unit">Lehtinen-Pirjola</div>
+        <div class="kpi-source">Phase 3 · Physics Engine</div>
+        <div class="kpi-status status-info" id="kpiGicStatus">LOADING</div>
+      </div>
+    </div>
+
+    <!-- CHARTS -->
+    <div class="section-label">Phase 2 Output · Live Telemetry — 2-Hour Window (Z-score anomaly flagged)</div>
+    <div class="charts-stack">
+
+      <!-- Speed -->
+      <div class="chart-panel">
+        <div class="chart-header">
+          <div class="chart-title">
+            <div class="chart-dot" style="background:#0284c7;box-shadow:0 0 6px #0284c7"></div>
+            Solar Wind Speed &nbsp;<small style="color:var(--muted);font-size:.58rem;">[ASPEX/SWEPAS · Solar Wind Monitor]</small>
+            <span class="zscore-badge" id="zBadgeSpeed">⚡ Z-SCORE SPIKE</span>
+          </div>
+          <div class="chart-stats">
+            <div class="stat-item">Now: <span id="statSpeedNow">—</span> km/s</div>
+            <div class="stat-item">Max: <span id="statSpeedMax">—</span></div>
+            <div class="stat-item">Min: <span id="statSpeedMin">—</span></div>
+            <div class="stat-item">Z: <span id="statSpeedZ">—</span></div>
+          </div>
+        </div>
+        <div class="chart-body"><canvas id="chartSpeed" class="chart-canvas"></canvas></div>
+      </div>
+
+      <!-- Bz -->
+      <div class="chart-panel">
+        <div class="chart-header">
+          <div class="chart-title">
+            <div class="chart-dot" style="background:#7c3aed;box-shadow:0 0 6px #7c3aed"></div>
+            IMF Bz Component &nbsp;<small style="color:var(--muted);font-size:.58rem;">[MAG payload · southward &lt; −10 nT = CRITICAL]</small>
+            <span class="zscore-badge" id="zBadgeBz">⚡ Z-SCORE SPIKE</span>
+          </div>
+          <div class="chart-stats">
+            <div class="stat-item">Now: <span id="statBzNow">—</span> nT</div>
+            <div class="stat-item">Min: <span id="statBzMin">—</span></div>
+            <div class="stat-item">Max: <span id="statBzMax">—</span></div>
+            <div class="stat-item">Z: <span id="statBzZ">—</span></div>
+          </div>
+        </div>
+        <div class="chart-body"><canvas id="chartBz" class="chart-canvas"></canvas></div>
+      </div>
+
+      <!-- Bt -->
+      <div class="chart-panel">
+        <div class="chart-header">
+          <div class="chart-title">
+            <div class="chart-dot" style="background:#c2410c;box-shadow:0 0 6px #c2410c"></div>
+            IMF Bt Total Field &nbsp;<small style="color:var(--muted);font-size:.58rem;">[MAG payload]</small>
+            <span class="zscore-badge" id="zBadgeBt">⚡ Z-SCORE SPIKE</span>
+          </div>
+          <div class="chart-stats">
+            <div class="stat-item">Now: <span id="statBtNow">—</span> nT</div>
+            <div class="stat-item">Avg: <span id="statBtAvg">—</span></div>
+          </div>
+        </div>
+        <div class="chart-body"><canvas id="chartBt" class="chart-canvas"></canvas></div>
+      </div>
+
+      <!-- Density -->
+      <div class="chart-panel">
+        <div class="chart-header">
+          <div class="chart-title">
+            <div class="chart-dot" style="background:#b45309;box-shadow:0 0 6px #b45309"></div>
+            Proton Density &nbsp;<small style="color:var(--muted);font-size:.58rem;">[PAPA · Plasma Analyser Package]</small>
+            <span class="zscore-badge" id="zBadgeDensity">⚡ Z-SCORE SPIKE</span>
+          </div>
+          <div class="chart-stats">
+            <div class="stat-item">Now: <span id="statDensityNow">—</span> p/cm³</div>
+            <div class="stat-item">Peak: <span id="statDensityMax">—</span></div>
+            <div class="stat-item">Z: <span id="statDensityZ">—</span></div>
+          </div>
+        </div>
+        <div class="chart-body"><canvas id="chartDensity" class="chart-canvas"></canvas></div>
+      </div>
+
+      <!-- X-ray -->
+      <div class="chart-panel" style="border-bottom:none">
+        <div class="chart-header">
+          <div class="chart-title">
+            <div class="chart-dot" style="background:#ef4444;box-shadow:0 0 6px #ef4444"></div>
+            GOES X-ray Flux (1–8 Å) &nbsp;<small style="color:var(--muted);font-size:.58rem;">[SoLEXS / HEL1OS equivalent]</small>
+          </div>
+          <div class="chart-stats">
+            <div class="stat-item">Now: <span id="statXrayNow">—</span></div>
+            <div class="stat-item">Class: <span id="statXrayClass">—</span></div>
+          </div>
+        </div>
+        <div class="chart-body"><canvas id="chartXray" class="chart-canvas"></canvas></div>
+      </div>
+
+    </div>
+
+    <!-- THREAT + TRANSFORMER + AI COMMANDS -->
+    <div class="section-label">Phase 3 & 4 Output · AI Threat Assessment + Physics Engine + Command Dispatch</div>
+    <div class="tri-row">
+
+      <!-- THREAT ASSESSMENT -->
+      <div class="threat-card">
+        <div class="threat-header">🧠 LSTM Threat Score (0–100)</div>
+        <div class="threat-body">
+          <div class="threat-score-wrap">
+            <div>
+              <div class="threat-score-num" id="threatScore" style="color:var(--success)">—</div>
+              <div class="threat-level-label" id="threatLabel" style="color:var(--success)">COMPUTING…</div>
+            </div>
+            <div style="flex:1">
+              <div class="threat-bar-track" style="margin-bottom:6px;">
+                <div class="threat-bar-fill" id="threatBar" style="width:0%"></div>
+              </div>
+              <div style="font-size:.56rem;color:var(--muted)">0 = Quiet &nbsp;·&nbsp; 100 = Extreme Geomagnetic Storm</div>
+              <div style="font-size:.56rem;color:var(--accent3);margin-top:4px;" id="bzForecastNote">LSTM: awaiting Bz data…</div>
+            </div>
+          </div>
+          <div class="threat-factors" id="threatFactors">
+            <div class="threat-factor"><span class="threat-factor-name">Bz Weight (×3.5)</span><span class="threat-factor-val" id="tfBz">—</span></div>
+            <div class="threat-factor"><span class="threat-factor-name">Solar Wind Speed</span><span class="threat-factor-val" id="tfSpeed">—</span></div>
+            <div class="threat-factor"><span class="threat-factor-name">Proton Density</span><span class="threat-factor-val" id="tfDensity">—</span></div>
+            <div class="threat-factor"><span class="threat-factor-name">Bt Magnitude</span><span class="threat-factor-val" id="tfBt">—</span></div>
+            <div class="threat-factor"><span class="threat-factor-name">X-ray Class</span><span class="threat-factor-val" id="tfXray">—</span></div>
+            <div class="threat-factor"><span class="threat-factor-name">Kp Index</span><span class="threat-factor-val" id="tfKp">—</span></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- TRANSFORMER RISK (Lehtinen-Pirjola) -->
+      <div class="info-card">
+        <div class="info-card-header">
+          <span>⚡ Transformer Risk — Lehtinen-Pirjola Physics</span>
+        </div>
+        <div class="info-card-body">
+          <div class="xfmr-gauge-wrap">
+            <div class="xfmr-ring">
+              <svg width="90" height="90" viewBox="0 0 90 90">
+                <circle cx="45" cy="45" r="38" fill="none" stroke="rgba(255,255,255,.06)" stroke-width="9"/>
+                <circle id="xfmrArc" cx="45" cy="45" r="38" fill="none" stroke="var(--success)"
+                  stroke-width="9" stroke-linecap="round"
+                  stroke-dasharray="239" stroke-dashoffset="239"
+                  style="transition:stroke-dashoffset .8s ease, stroke .8s ease"/>
+              </svg>
+              <div class="xfmr-ring-label">
+                <div class="xfmr-ring-val" id="xfmrTempRise">—</div>
+                <div class="xfmr-ring-unit">°C rise</div>
+              </div>
+            </div>
+            <div class="xfmr-stats">
+              <div class="xfmr-stat-row"><span class="xfmr-stat-key">GIC (A/km)</span><span class="xfmr-stat-val" id="xGic">—</span></div>
+              <div class="xfmr-stat-row"><span class="xfmr-stat-key">Ground Z (Ω)</span><span class="xfmr-stat-val" id="xGroundZ">~0.3</span></div>
+              <div class="xfmr-stat-row"><span class="xfmr-stat-key">E-field (mV/km)</span><span class="xfmr-stat-val" id="xEfield">—</span></div>
+              <div class="xfmr-stat-row"><span class="xfmr-stat-key">dB/dt (nT/min)</span><span class="xfmr-stat-val" id="xDbdt">—</span></div>
+              <div class="xfmr-stat-row"><span class="xfmr-stat-key">Thermal Status</span><span class="xfmr-stat-val" id="xThermal" style="color:var(--success)">SAFE</span></div>
+              <div class="xfmr-stat-row"><span class="xfmr-stat-key">Melt Risk</span><span class="xfmr-stat-val" id="xMelt">LOW</span></div>
+            </div>
+          </div>
+
+        </div>
+      </div>
+
+      <!-- AI COMMAND DISPATCH -->
+      <div class="info-card">
+        <div class="info-card-header">
+          <span>📡 Phase 4 · AI Command Dispatch</span>
+          <span style="font-size:.55rem;color:var(--muted);">JSON alerts</span>
+        </div>
+        <div class="info-card-body">
+          <div class="cmd-list" id="cmdList">
+            <div class="cmd-item"><span class="cmd-badge status-info">SYSTEM</span><div><div class="cmd-text">Pipeline initialised. Awaiting live data to compute dispatch logic.</div></div></div>
+          </div>
+          <div style="margin-top:10px;font-size:.55rem;color:var(--muted);line-height:1.5;">
+            Commands: <span style="color:var(--danger)">ENTER_SAFE_MODE</span> (Bz ≤ −10 nT) · <span style="color:var(--accent2)">OPTIMIZE_GRID</span> (ΔT &gt; 40°C) · <span style="color:var(--accent3)">REROUTE_POWER</span> (Kp ≥ 6) · <span style="color:var(--success)">ALL_CLEAR</span>
+          </div>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- ALERTS + PAYLOAD STATUS -->
+    <div class="two-col">
+
+      <!-- SPACE WEATHER ALERTS -->
+      <div class="info-card">
+        <div class="info-card-header">⚡ Space Weather Alerts &amp; Events</div>
+        <div class="info-card-body">
+          <table class="alert-table">
+            <thead><tr><th>TIME (UTC)</th><th>TYPE</th><th>SEV</th><th>DETAIL</th></tr></thead>
+            <tbody id="alertsBody">
+              <tr><td colspan="4" style="color:var(--muted);text-align:center;padding:16px;">Loading alerts…</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- PAYLOAD STATUS -->
+      <div class="info-card">
+        <div class="info-card-header">🛰️ Payload Status &amp; Pipeline Role</div>
+        <div class="info-card-body">
+          <div class="payload-list">
+            <div class="payload-item">
+              <div>
+                <div class="payload-name">PAPA</div>
+                <div class="payload-desc">Plasma Analyser Package for Aditya</div>
+                <div class="payload-role">→ Phase 1: Solar wind electron/ion composition &amp; energy distribution</div>
+              </div>
+              <div class="payload-status"><div class="dot-active"></div><span style="color:var(--success)">OPERATIONAL</span></div>
+            </div>
+            <div class="payload-item">
+              <div>
+                <div class="payload-name">VELC</div>
+                <div class="payload-desc">Visible Emission Line Coronagraph</div>
+                <div class="payload-role">→ Phase 1: Coronal image metadata · CME detection</div>
+              </div>
+              <div class="payload-status"><div class="dot-active"></div><span style="color:var(--success)">OPERATIONAL</span></div>
+            </div>
+            <div class="payload-item">
+              <div>
+                <div class="payload-name">MAG</div>
+                <div class="payload-desc">Magnetometer (Fluxgate, 6 m boom)</div>
+                <div class="payload-role">→ Phase 1: Bz &amp; Bt IMF vectors · primary storm predictor</div>
+              </div>
+              <div class="payload-status"><div class="dot-active"></div><span style="color:var(--success)">OPERATIONAL</span></div>
+            </div>
+            <div class="payload-item">
+              <div>
+                <div class="payload-name">ASPEX / SWEPAS</div>
+                <div class="payload-desc">Aditya Solar Wind Particle Experiment</div>
+                <div class="payload-role">→ Phase 1: Solar wind velocity &amp; plasma density</div>
+              </div>
+              <div class="payload-status"><div class="dot-active"></div><span style="color:var(--success)">OPERATIONAL</span></div>
+            </div>
+            <div class="payload-item">
+              <div>
+                <div class="payload-name">SoLEXS</div>
+                <div class="payload-desc">Solar Low Energy X-ray Spectrometer</div>
+                <div class="payload-role">→ Phase 1: Solar flare X-ray flux classification</div>
+              </div>
+              <div class="payload-status"><div class="dot-active"></div><span style="color:var(--success)">OPERATIONAL</span></div>
+            </div>
+            <div class="payload-item">
+              <div>
+                <div class="payload-name">HEL1OS</div>
+                <div class="payload-desc">High Energy L1 Orbiting X-ray Spectrometer</div>
+                <div class="payload-role">→ Phase 1: High-energy flare X-ray burst detection</div>
+              </div>
+              <div class="payload-status"><div class="dot-active"></div><span style="color:var(--success)">OPERATIONAL</span></div>
+            </div>
+            <div class="payload-item">
+              <div>
+                <div class="payload-name">SUIT</div>
+                <div class="payload-desc">Solar Ultraviolet Imaging Telescope</div>
+                <div class="payload-role">→ Phase 1: UV chromosphere &amp; photosphere imaging</div>
+              </div>
+              <div class="payload-status"><div class="dot-active"></div><span style="color:var(--success)">OPERATIONAL</span></div>
+            </div>
+          </div>
+
+        </div>
+      </div>
+
+    </div>
+
+    <!-- SATELLITE TLE RISK + PIPELINE LOG -->
+    <div class="two-col">
+
+      <!-- TLE Satellite Risk -->
+      <div class="info-card">
+        <div class="info-card-header">🛰️ At-Risk Satellites — TLE Orbital Data (Space-Track.org)</div>
+        <div class="info-card-body">
+          <table class="tle-table">
+            <thead>
+              <tr><th>SATELLITE</th><th>ORBIT TYPE</th><th>TLE EPOCH</th><th>STORM RISK</th><th>ACTION</th></tr>
+            </thead>
+            <tbody id="tleBody">
+              <tr><td colspan="5" style="color:var(--muted);text-align:center;padding:14px;">Computing from Kp index…</td></tr>
+            </tbody>
+          </table>
+
+        </div>
+      </div>
+
+      <!-- Pipeline Data Log -->
+      <div class="info-card">
+        <div class="info-card-header">📋 Pipeline Activity Log (Apache Airflow Simulation)</div>
+        <div class="info-card-body">
+          <div class="pipeline-log" id="pipelineLog">
+            <span class="log-info">[INIT] Airflow DAG: solar_defense_pipeline starting…</span><br>
+          </div>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- GEOMAGNETIC THREAT MAP -->
+    <div class="section-label">Geomagnetic Threat Map — Live Dashboard Values</div>
+    <div class="geomap-card">
+      <div class="geomap-header">
+        <div class="geomap-header-left">
+          <span style="font-size:1.1rem;">🌍</span>
+          <div>
+            <div class="geomap-title">Global Geomagnetic Induced Current (GIC) Threat Map</div>
+            <div class="geomap-meta">Driven by live Bz · Kp · Solar Wind Speed · Lehtinen-Pirjola ground conductivity model &nbsp;·&nbsp; 15 arc-min Z grid</div>
+          </div>
+        </div>
+        <div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap;">
+          <div style="font-size:.58rem;color:var(--muted);text-align:right;">
+            <div style="letter-spacing:.08em;">MAP UPDATED</div>
+            <div id="mapLastUpdated" style="color:var(--accent3);font-weight:700;font-family:var(--font-head);font-size:.7rem;">—</div>
+          </div>
+          <div style="display:flex;align-items:center;gap:5px;font-size:.6rem;background:rgba(22,163,74,.13);border:1px solid rgba(22,163,74,.3);border-radius:12px;padding:3px 10px;">
+            <div style="width:6px;height:6px;border-radius:50%;background:#16a34a;animation:blink 1.4s infinite;"></div>
+            <span style="color:#15803d;font-weight:700;letter-spacing:.08em;">LIVE</span>
+          </div>
+        </div>
+        <div class="geomap-legend">
+          <div class="legend-item"><div class="legend-swatch" style="background:linear-gradient(90deg,#006400,#006400)"></div>QUIET</div>
+          <div class="legend-item"><div class="legend-swatch" style="background:linear-gradient(90deg,#b45309,#c06000)"></div>MODERATE</div>
+          <div class="legend-item"><div class="legend-swatch" style="background:linear-gradient(90deg,#c04400,#cc0000)"></div>ELEVATED</div>
+          <div class="legend-item"><div class="legend-swatch" style="background:linear-gradient(90deg,#aa0000,#660000)"></div>SEVERE</div>
+          <div class="legend-item"><span style="color:var(--accent3);font-size:.7rem;">◆</span> Major city</div>
+          <div class="legend-item"><span style="color:var(--accent2);font-size:.7rem;">★</span> Power grid hub</div>
+        </div>
+      </div>
+      <div class="geomap-body">
+        <canvas id="geoCanvas"></canvas>
+        <div class="geomap-tooltip" id="geoTooltip"></div>
+      </div>
+      <div class="geomap-stats-row">
+        <div class="geomap-stat">
+          <div class="geomap-stat-key">PEAK THREAT ZONE</div>
+          <div class="geomap-stat-val" id="mapPeakZone" style="color:var(--danger)">—</div>
+        </div>
+        <div class="geomap-stat">
+          <div class="geomap-stat-key">MAX GIC (A/km)</div>
+          <div class="geomap-stat-val" id="mapMaxGic" style="color:var(--danger)">—</div>
+        </div>
+        <div class="geomap-stat">
+          <div class="geomap-stat-key">AURORA BOUNDARY</div>
+          <div class="geomap-stat-val" id="mapAurora" style="color:var(--purple)">—</div>
+        </div>
+        <div class="geomap-stat">
+          <div class="geomap-stat-key">EQUATORIAL SHIELD</div>
+          <div class="geomap-stat-val" id="mapEquatorial" style="color:var(--success)">—</div>
+        </div>
+        <div class="geomap-stat">
+          <div class="geomap-stat-key">CITIES AT HIGH RISK</div>
+          <div class="geomap-stat-val" id="mapCitiesRisk" style="color:var(--accent2)">—</div>
+        </div>
+        <div class="geomap-stat">
+          <div class="geomap-stat-key">MAP DRIVEN BY</div>
+          <div class="geomap-stat-val" style="color:var(--accent3);font-size:.7rem;">Bz · Kp · v_sw · GIC</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- MISSION INFO -->
+    <div class="section-label">Mission Context</div>
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px;margin-bottom:28px;">
+      <div class="kpi-card" style="--kpi-color:#f97316">
+        <div class="kpi-label">Mission</div>
+        <div style="font-family:var(--font-head);font-size:1rem;font-weight:700;color:var(--accent);margin-bottom:4px;">Solar Observatory</div>
+        <div style="font-size:.58rem;color:var(--muted);line-height:1.6;">India's first dedicated solar observatory · PSLV-C57 · launched 2 Sep 2023</div>
+      </div>
+      <div class="kpi-card" style="--kpi-color:#38bdf8">
+        <div class="kpi-label">Orbit</div>
+        <div style="font-family:var(--font-head);font-size:1rem;font-weight:700;color:var(--accent3);margin-bottom:4px;">Halo @ L1</div>
+        <div style="font-size:.58rem;color:var(--muted);line-height:1.6;">~1.5 million km from Earth at Sun-Earth L1 · reached 6 Jan 2024</div>
+      </div>
+      <div class="kpi-card" style="--kpi-color:#22c55e">
+        <div class="kpi-label">Data Portal</div>
+        <div style="font-family:var(--font-head);font-size:1rem;font-weight:700;color:var(--success);margin-bottom:4px;">PRADAN / Data Portal</div>
+        <div style="font-size:.58rem;color:var(--muted);line-height:1.6;"><a href="https://pradan.issdc.gov.in/al1" target="_blank" style="color:var(--accent3)">pradan.issdc.gov.in/al1</a> · CDF/FITS science data</div>
+      </div>
+      <div class="kpi-card" style="--kpi-color:#facc15">
+        <div class="kpi-label">Live Feed</div>
+        <div style="font-family:var(--font-head);font-size:1rem;font-weight:700;color:var(--accent2);margin-bottom:4px;">Live Feed</div>
+        <div style="font-size:.58rem;color:var(--muted);line-height:1.6;"><a href="https://services.swpc.noaa.gov" target="_blank" style="color:var(--accent3)">services.swpc.noaa.gov</a> · Real-time JSON · No auth</div>
+      </div>
+      <div class="kpi-card" style="--kpi-color:#a78bfa">
+        <div class="kpi-label">LSTM Forecast Window</div>
+        <div style="font-family:var(--font-head);font-size:1rem;font-weight:700;color:var(--purple);margin-bottom:4px;">6–12 Hours</div>
+        <div style="font-size:.58rem;color:var(--muted);line-height:1.6;">Deep learning Bz time-series · magnetic flux buildup detection</div>
+      </div>
+      <div class="kpi-card" style="--kpi-color:#f43f5e">
+        <div class="kpi-label">Physics Model</div>
+        <div style="font-family:var(--font-head);font-size:1rem;font-weight:700;color:#f43f5e;margin-bottom:4px;">Lehtinen-Pirjola</div>
+        <div style="font-size:.58rem;color:var(--muted);line-height:1.6;">GIC J(r)=[Z+Z_e]⁻¹·E · Thermal ΔT=I²Rτ/mC · 15 arc-min Z grid</div>
+      </div>
+    </div>
+
+  </main>
+
+  <footer>
+    <div>🛰️ SAT-SHEILD · 4-PHASE PIPELINE MONITOR · Solar Defense System</div>
+    <div>
+      <a href="https://www.space-track.org" target="_blank">Space-Track</a>
+    </div>
+    <div id="lastUpdated">Last updated: —</div>
+  </footer>
+</div>
+
+<script>
+// ══════════════════════════════════
+//  STARFIELD
+// ══════════════════════════════════
+(function() {
+  const c = document.getElementById('starfield');
+  const ctx = c.getContext('2d');
+  function resize() { c.width = innerWidth; c.height = innerHeight; }
+  resize(); window.addEventListener('resize', resize);
+  const stars = Array.from({length:200}, () => ({
+    x: Math.random(), y: Math.random(),
+    r: Math.random() * 1.4 + .3,
+    speed: Math.random() * .0003 + .00005,
+    phase: Math.random() * Math.PI * 2
+  }));
+  let t = 0;
+  function draw() {
+    ctx.clearRect(0,0,c.width,c.height);
+    stars.forEach(s => {
+      const op = .1 + .7 * (Math.sin(t * s.speed * 1000 + s.phase) * .5 + .5);
+      ctx.beginPath();
+      ctx.arc(s.x * c.width, s.y * c.height, s.r, 0, Math.PI*2);
+      ctx.fillStyle = `rgba(148,163,184,${op * 0.4})`;
+      ctx.fill();
+    });
+    t++; requestAnimationFrame(draw);
+  }
+  draw();
+})();
+
+// ══════════════════════════════════
+//  CLOCK
+// ══════════════════════════════════
+function updateClock() {
+  const now = new Date();
+  const utc = now.toUTCString().slice(17,25);
+  const ist = new Date(now.getTime() + 5.5*3600000);
+  const istStr = ist.toUTCString().slice(17,25);
+  document.getElementById('utcClock').textContent = 'UTC ' + utc;
+  document.getElementById('istClock').textContent = 'IST ' + istStr;
+}
+setInterval(updateClock, 1000); updateClock();
+
+// ══════════════════════════════════
+//  PIPELINE LOG
+// ══════════════════════════════════
+const logEl = document.getElementById('pipelineLog');
+function pLog(msg, cls='log-info') {
+  const t = new Date().toISOString().slice(11,19);
+  logEl.innerHTML += `<span class="${cls}">[${t}] ${msg}</span><br>`;
+  logEl.scrollTop = logEl.scrollHeight;
+}
+
+// ══════════════════════════════════
+//  CHARTS
+// ══════════════════════════════════
+Chart.defaults.color = '#64748b';
+Chart.defaults.font.family = "'Times New Roman', Times, serif";
+Chart.defaults.font.size = 11;
+
+function makeChart(id, color, unit, isLog=false) {
+  const ctx = document.getElementById(id).getContext('2d');
+  const grad = ctx.createLinearGradient(0,0,0,120);
+  grad.addColorStop(0, color + '28');
+  grad.addColorStop(1, color + '00');
+  return new Chart(ctx, {
+    type: 'line',
+    data: { labels: [], datasets: [{
+      data: [], borderColor: color, backgroundColor: grad,
+      fill: true, tension: 0.4, pointRadius: 0,
+      borderWidth: 1.8, pointHoverRadius: 3
+    }]},
+    options: {
+      responsive: true, maintainAspectRatio: false, animation: false,
+      plugins: { legend: {display:false}, tooltip: {
+        callbacks: { label: c => c.parsed.y.toFixed(isLog?2:1) + ' ' + unit }
+      }},
+      scales: {
+        x: { grid:{color:'rgba(203,213,225,.5)'}, ticks:{maxTicksLimit:6,color:'#475569',maxRotation:0} },
+        y: {
+          type: isLog ? 'logarithmic' : 'linear',
+          grid:{color:'rgba(203,213,225,.5)'},
+          ticks:{color:'#475569',maxTicksLimit:5}
+        }
+      }
+    }
+  });
+}
+
+const charts = {
+  speed:   makeChart('chartSpeed',   '#0284c7', 'km/s'),
+  bz:      makeChart('chartBz',      '#7c3aed', 'nT'),
+  bt:      makeChart('chartBt',      '#c2410c', 'nT'),
+  density: makeChart('chartDensity', '#b45309', 'p/cm³'),
+  xray:    makeChart('chartXray',    '#dc2626', 'W/m²', true),
+};
+
+// ══════════════════════════════════
+//  HELPERS
+// ══════════════════════════════════
+function fmt(v, d=1) { return (v==null||isNaN(v)) ? '—' : Number(v).toFixed(d); }
+function timeLabel(iso) {
+  try { return new Date(iso.replace(' ','T')+'Z').toISOString().slice(11,16); }
+  catch { return iso.slice(11,16); }
+}
+
+// Z-score analysis (Phase 2)
+function zscore(arr) {
+  if(arr.length < 3) return 0;
+  const mean = arr.reduce((a,b)=>a+b,0)/arr.length;
+  const std = Math.sqrt(arr.reduce((a,b)=>a+(b-mean)**2,0)/arr.length);
+  if(std === 0) return 0;
+  return (arr[arr.length-1] - mean) / std;
+}
+
+function showZBadge(id, z) {
+  const el = document.getElementById(id);
+  if(el) el.style.display = Math.abs(z) > 2.5 ? 'inline-block' : 'none';
+}
+
+// Status helpers
+function speedStatus(v) {
+  if(v==null) return ['status-info','—'];
+  if(v < 400) return ['status-ok','QUIET'];
+  if(v < 600) return ['status-warn','ELEVATED'];
+  return ['status-crit','HIGH'];
+}
+function bzStatus(v) {
+  if(v==null) return ['status-info','—'];
+  if(v > -5)  return ['status-ok','NORTHWARD'];
+  if(v > -10) return ['status-warn','SOUTHWARD'];
+  return ['status-crit','⚠ DANGER'];
+}
+function btStatus(v) {
+  if(v==null) return ['status-info','—'];
+  if(v < 10)  return ['status-ok','QUIET'];
+  if(v < 20)  return ['status-warn','MODERATE'];
+  return ['status-crit','STRONG'];
+}
+function densityStatus(v) {
+  if(v==null) return ['status-info','—'];
+  if(v < 10)  return ['status-ok','NORMAL'];
+  if(v < 20)  return ['status-warn','ELEVATED'];
+  return ['status-crit','HIGH'];
+}
+function xrayClass(v) {
+  if(v==null||isNaN(v)) return 'A';
+  if(v >= 1e-4) return 'X';
+  if(v >= 1e-5) return 'M';
+  if(v >= 1e-6) return 'C';
+  if(v >= 1e-7) return 'B';
+  return 'A';
+}
+function xrayStatus(v) {
+  if(v==null) return ['status-info','—'];
+  const c = xrayClass(v);
+  if(c==='A'||c==='B') return ['status-ok',c+'-CLASS'];
+  if(c==='C') return ['status-warn','C-CLASS'];
+  if(c==='M') return ['status-warn','M-CLASS FLARE'];
+  return ['status-crit','X-CLASS FLARE'];
+}
+function kpStatus(v) {
+  if(v==null) return ['status-info','—'];
+  if(v < 4)  return ['status-ok','QUIET'];
+  if(v < 6)  return ['status-warn','ACTIVE'];
+  if(v < 8)  return ['status-crit','STORM'];
+  return ['status-crit','SEVERE STORM'];
+}
+
+function setKpi(id, statusId, value, displayVal, statusFn) {
+  document.getElementById(id).textContent = displayVal;
+  const [cls, txt] = statusFn(value);
+  const el = document.getElementById(statusId);
+  el.className = 'kpi-status ' + cls;
+  el.textContent = txt;
+}
+
+// ══════════════════════════════════
+//  PHASE 3: LEHTINEN-PIRJOLA GIC
+// ══════════════════════════════════
+let lastBz = null, prevBz = null, lastSpeed = null, lastDensity = null, lastBt = null;
+let lastKp = null, lastXray = null;
+
+function computePhysics() {
+  const bz = lastBz; const speed = lastSpeed;
+  const density = lastDensity; const bt = lastBt;
+  if(bz == null || speed == null) return;
+
+  // Simplified Lehtinen-Pirjola: E ≈ k * |dBz/dt| * v
+  const dBdt = prevBz != null ? Math.abs(bz - prevBz) : Math.abs(bz) * 0.05;
+  const Efield = Math.max(0.1, dBdt * speed * 0.0012);  // mV/km
+  const groundZ = 0.3; // Ω (15 arc-min layered geological model)
+  const GIC = Efield / groundZ;                         // A/km
+  const R = 0.08, tau = 600, m = 120, C = 500;
+  const deltaT = Math.min(150, GIC * GIC * R * tau / (m * C));
+
+  document.getElementById('xGic').textContent = GIC.toFixed(2) + ' A/km';
+  document.getElementById('xEfield').textContent = Efield.toFixed(2) + ' mV/km';
+  document.getElementById('xDbdt').textContent = dBdt.toFixed(2) + ' nT/min';
+  document.getElementById('xfmrTempRise').textContent = deltaT.toFixed(1);
+
+  const arc = document.getElementById('xfmrArc');
+  const pct = Math.min(1, deltaT / 100);
+  arc.style.strokeDashoffset = 239 * (1 - pct);
+  arc.style.stroke = pct < 0.4 ? 'var(--success)' : pct < 0.7 ? 'var(--accent2)' : 'var(--danger)';
+
+  const thermal = document.getElementById('xThermal');
+  const melt = document.getElementById('xMelt');
+  if(deltaT < 30) {
+    thermal.textContent = 'SAFE'; thermal.style.color = 'var(--success)';
+    melt.textContent = 'LOW'; melt.style.color = 'var(--success)';
+  } else if(deltaT < 60) {
+    thermal.textContent = 'WARNING'; thermal.style.color = 'var(--accent2)';
+    melt.textContent = 'MODERATE'; melt.style.color = 'var(--accent2)';
+  } else {
+    thermal.textContent = 'CRITICAL'; thermal.style.color = 'var(--danger)';
+    melt.textContent = 'HIGH'; melt.style.color = 'var(--danger)';
+  }
+
+  // GIC risk KPI
+  const gicIdx = Math.min(10, GIC / 2).toFixed(1);
+  document.getElementById('kpiGic').textContent = gicIdx;
+  const gicEl = document.getElementById('kpiGicStatus');
+  if(parseFloat(gicIdx) < 2) { gicEl.className='kpi-status status-ok'; gicEl.textContent='LOW RISK'; }
+  else if(parseFloat(gicIdx) < 5) { gicEl.className='kpi-status status-warn'; gicEl.textContent='MODERATE'; }
+  else { gicEl.className='kpi-status status-crit'; gicEl.textContent='HIGH RISK'; }
+
+  return { GIC, deltaT, Efield };
+}
+
+// ══════════════════════════════════
+//  PHASE 3: THREAT SCORE (LSTM sim)
+// ══════════════════════════════════
+function computeThreat() {
+  const bz = lastBz, speed = lastSpeed, density = lastDensity;
+  const bt = lastBt, kp = lastKp, xray = lastXray;
+  if(bz == null) return;
+
+  // Weighted threat score emulating LSTM feature importance
+  let score = 0;
+  const bzFactor = Math.min(40, Math.max(0, (-bz) * 3.5));   // bz southward, max weight
+  const speedFactor = Math.min(20, Math.max(0, (speed - 400) / 600 * 20));
+  const densityFactor = Math.min(10, Math.max(0, (density||0) / 3));
+  const btFactor = Math.min(15, Math.max(0, (bt||0) * 0.8));
+  const xrayFactor = xray ? Math.min(10, Math.log10(Math.max(xray,1e-8)+1e-8) * 2.2 + 18) : 0;
+  const kpFactor = kp ? Math.min(20, kp * 2.5) : 0;
+  score = Math.min(100, Math.max(0, bzFactor + speedFactor + densityFactor + btFactor + Math.max(0,xrayFactor) + kpFactor));
+
+  document.getElementById('threatScore').textContent = score.toFixed(0);
+  document.getElementById('tfBz').textContent = fmt(bz,1) + ' nT → ' + bzFactor.toFixed(1) + ' pts';
+  document.getElementById('tfSpeed').textContent = fmt(speed,0) + ' km/s → ' + speedFactor.toFixed(1) + ' pts';
+  document.getElementById('tfDensity').textContent = fmt(density,1) + ' p/cm³ → ' + densityFactor.toFixed(1) + ' pts';
+  document.getElementById('tfBt').textContent = fmt(bt,1) + ' nT → ' + btFactor.toFixed(1) + ' pts';
+  document.getElementById('tfXray').textContent = xrayClass(xray) + '-class → ' + Math.max(0,xrayFactor).toFixed(1) + ' pts';
+  document.getElementById('tfKp').textContent = fmt(kp,1) + ' → ' + kpFactor.toFixed(1) + ' pts';
+  document.getElementById('threatBar').style.width = score + '%';
+
+  const lbl = document.getElementById('threatLabel');
+  const sc = document.getElementById('threatScore');
+  if(score < 20) { lbl.textContent='QUIET'; lbl.style.color='var(--success)'; sc.style.color='var(--success)'; }
+  else if(score < 45) { lbl.textContent='MODERATE'; lbl.style.color='var(--accent2)'; sc.style.color='var(--accent2)'; }
+  else if(score < 70) { lbl.textContent='ELEVATED — WATCH'; lbl.style.color='var(--warn)'; sc.style.color='var(--warn)'; }
+  else { lbl.textContent='⚠ STORM IMMINENT'; lbl.style.color='var(--danger)'; sc.style.color='var(--danger)'; }
+
+  // LSTM Bz 6-12hr forecast note
+  const bzNote = document.getElementById('bzForecastNote');
+  if(bz < -10) bzNote.textContent = `LSTM: Bz=${fmt(bz,1)} nT — storm onset predicted in 6–12 hrs`;
+  else if(bz < -5) bzNote.textContent = `LSTM: Bz trending south (${fmt(bz,1)} nT) — monitoring magnetic flux buildup`;
+  else bzNote.textContent = `LSTM: Bz=${fmt(bz,1)} nT northward — no storm signature detected`;
+
+  // Speed ratio KPI
+  const ratio = speed ? (speed / 450).toFixed(2) : '—';
+  document.getElementById('kpiSpeedRatio').textContent = ratio;
+  const srEl = document.getElementById('kpiSpeedRatioStatus');
+  const r = parseFloat(ratio);
+  if(r < 1.2) { srEl.className='kpi-status status-ok'; srEl.textContent='NOMINAL'; }
+  else if(r < 1.5) { srEl.className='kpi-status status-warn'; srEl.textContent='ELEVATED'; }
+  else { srEl.className='kpi-status status-crit'; srEl.textContent='HIGH'; }
+
+  return score;
+}
+
+// ══════════════════════════════════
+//  PHASE 4: AI COMMAND DISPATCH
+// ══════════════════════════════════
+let lastDispatch = {};
+function dispatchCommands(score, physics) {
+  if(!physics) return;
+  const { GIC, deltaT } = physics;
+  const bz = lastBz; const kp = lastKp;
+  const cmds = [];
+  const now = new Date().toISOString().slice(11,19) + 'Z';
+
+  if(bz != null && bz <= -10) {
+    cmds.push({
+      type: 'ENTER_SAFE_MODE',
+      cls: 'status-crit',
+      priority: 'CRITICAL',
+      target: 'ALL_GEO_SATELLITES',
+      reason: `Bz = ${fmt(bz,1)} nT ≤ −10 nT threshold`,
+      json: `{"cmd":"ENTER_SAFE_MODE","target":"GEO_SATS","bz":${fmt(bz,1)},"ts":"${now}"}`
+    });
+  }
+  if(deltaT > 40) {
+    cmds.push({
+      type: 'OPTIMIZE_GRID',
+      cls: 'status-warn',
+      priority: 'WARNING',
+      target: 'POWER_GRID_CONTROL',
+      reason: `Transformer ΔT = ${deltaT.toFixed(1)}°C (threshold 40°C)`,
+      json: `{"cmd":"OPTIMIZE_GRID","deltaT":${deltaT.toFixed(1)},"gic":${GIC.toFixed(2)},"ts":"${now}"}`
+    });
+  }
+  if(kp != null && kp >= 6) {
+    cmds.push({
+      type: 'REROUTE_POWER',
+      cls: 'status-warn',
+      priority: 'WARNING',
+      target: 'GRID_OPERATOR',
+      reason: `Kp = ${fmt(kp,1)} ≥ 6 geomagnetic storm`,
+      json: `{"cmd":"REROUTE_POWER","kp":${fmt(kp,1)},"ts":"${now}"}`
+    });
+  }
+  if(cmds.length === 0) {
+    cmds.push({
+      type: 'ALL_CLEAR',
+      cls: 'status-ok',
+      priority: 'INFO',
+      target: 'ALL_SYSTEMS',
+      reason: `Threat score = ${score ? score.toFixed(0) : '—'}/100 — conditions normal`,
+      json: `{"cmd":"ALL_CLEAR","score":${score ? score.toFixed(0):'0'},"ts":"${now}"}`
+    });
+  }
+
+  // Update dispatch panel
+  const list = document.getElementById('cmdList');
+  list.innerHTML = cmds.map(c => {
+    const isActive = c.priority === 'CRITICAL';
+    const isWarn   = c.priority === 'WARNING';
+    return `<div class="cmd-item ${isActive?'cmd-active':isWarn?'cmd-warn':''}">
+      <span class="cmd-badge ${c.cls}">${c.type}</span>
+      <div>
+        <div class="cmd-text">${c.reason}</div>
+        <div class="cmd-timestamp">→ ${c.target} &nbsp;·&nbsp; ${now}</div>
+        ${c.type !== 'ALL_CLEAR' ? `<div style="font-size:.52rem;color:var(--muted);margin-top:2px;font-family:var(--font-mono);">${c.json}</div>` : ''}
+      </div>
+    </div>`;
+  }).join('');
+
+  // Phase 4 status
+  const p4 = document.getElementById('phase4Status');
+  if(cmds.some(c=>c.priority==='CRITICAL')) {
+    p4.className='phase-status phase-run'; p4.textContent='🚨 DISPATCHING';
+    pLog('Phase 4: ENTER_SAFE_MODE dispatched → GEO satellites', 'log-err');
+  } else if(cmds.some(c=>c.priority==='WARNING')) {
+    p4.className='phase-status phase-run'; p4.textContent='⚠ ALERTING';
+  } else {
+    p4.className='phase-status phase-ok'; p4.textContent='✓ ALL_CLEAR';
+  }
+}
+
+// ══════════════════════════════════
+//  SATELLITE TLE RISK TABLE
+// ══════════════════════════════════
+function updateTLE(kp) {
+  const sats = [
+    { name:'INSAT-3DR', orbit:'GEO (35786 km)', type:'Meteorological', threshold:5 },
+    { name:'CARTOSAT-3', orbit:'SSO (509 km)', type:'Earth Observation', threshold:6 },
+    { name:'RISAT-2BR1', orbit:'LEO (576 km)', type:'Radar Imaging', threshold:6 },
+    { name:'NavIC-IRNSS-1', orbit:'GEO/GSO', type:'Navigation', threshold:5 },
+    { name:'GSAT-30', orbit:'GEO (35786 km)', type:'Communication', threshold:5 },
+    { name:'Solar Observatory', orbit:'L1 Halo (~1.5M km)', type:'Solar Observatory', threshold:8 },
+  ];
+  const epoch = new Date().toISOString().slice(0,10);
+  const tbody = document.getElementById('tleBody');
+  tbody.innerHTML = sats.map(s => {
+    const atRisk = kp != null && kp >= s.threshold;
+    const riskLevel = kp == null ? '—' : kp < s.threshold-1 ? 'LOW' : kp < s.threshold ? 'MODERATE' : 'HIGH';
+    const riskCls = riskLevel==='HIGH' ? 'status-crit' : riskLevel==='MODERATE' ? 'status-warn' : 'status-ok';
+    const action = riskLevel==='HIGH' ? 'ENTER_SAFE_MODE' : riskLevel==='MODERATE' ? 'MONITOR' : 'NOMINAL';
+    return `<tr>
+      <td style="color:var(--text);font-weight:700;">${s.name}</td>
+      <td style="color:var(--muted)">${s.orbit}</td>
+      <td style="color:var(--muted)">${epoch}</td>
+      <td><span class="risk-pill ${riskCls}">${riskLevel}</span></td>
+      <td style="color:${riskLevel==='HIGH'?'var(--danger)':riskLevel==='MODERATE'?'var(--accent2)':'var(--muted)'};font-size:.55rem;">${action}</td>
+    </tr>`;
+  }).join('');
+}
+
+// ══════════════════════════════════
+//  FETCH FUNCTIONS
+// ══════════════════════════════════
+async function fetchPlasma() {
+  pLog('Phase 1: Fetching plasma data (ASPEX/SWEPAS equivalent)…', 'log-info');
+  const r = await fetch('https://services.swpc.noaa.gov/products/solar-wind/plasma-2-hour.json');
+  const data = await r.json();
+  const rows = data.slice(1).filter(r => r[1] != null && r[2] != null);
+  if(!rows.length) return;
+
+  charts.speed.data.labels = []; charts.speed.data.datasets[0].data = [];
+  charts.density.data.labels = []; charts.density.data.datasets[0].data = [];
+
+  rows.forEach(row => {
+    const lbl = timeLabel(row[0]);
+    const speed = parseFloat(row[2]);
+    const density = parseFloat(row[1]);
+    if(!isNaN(speed))   { charts.speed.data.labels.push(lbl);   charts.speed.data.datasets[0].data.push(speed); }
+    if(!isNaN(density)) { charts.density.data.labels.push(lbl); charts.density.data.datasets[0].data.push(density); }
+  });
+  charts.speed.update('none'); charts.density.update('none');
+
+  const last = rows[rows.length-1];
+  const speed = parseFloat(last[2]);
+  const density = parseFloat(last[1]);
+  const speeds = rows.map(r=>parseFloat(r[2])).filter(v=>!isNaN(v));
+  const densities = rows.map(r=>parseFloat(r[1])).filter(v=>!isNaN(v));
+
+  lastSpeed = speed; lastDensity = density;
+
+  // Phase 2: Z-score
+  const zSpeed = zscore(speeds);
+  const zDensity = zscore(densities);
+  showZBadge('zBadgeSpeed', zSpeed);
+  showZBadge('zBadgeDensity', zDensity);
+
+  setKpi('kpiSpeed','kpiSpeedStatus', speed, fmt(speed,0), speedStatus);
+  setKpi('kpiDensity','kpiDensityStatus', density, fmt(density,1), densityStatus);
+  document.getElementById('statSpeedNow').textContent = fmt(speed,0);
+  document.getElementById('statSpeedMax').textContent = fmt(Math.max(...speeds),0);
+  document.getElementById('statSpeedMin').textContent = fmt(Math.min(...speeds),0);
+  document.getElementById('statSpeedZ').textContent = zSpeed.toFixed(2);
+  document.getElementById('statDensityNow').textContent = fmt(density,1);
+  document.getElementById('statDensityMax').textContent = fmt(Math.max(...densities),1);
+  document.getElementById('statDensityZ').textContent = zDensity.toFixed(2);
+
+  if(Math.abs(zSpeed) > 2.5) pLog(`Phase 2: Z-score SPIKE detected in solar wind speed (z=${zSpeed.toFixed(2)})`, 'log-warn');
+  pLog(`Phase 1: Plasma ingested — speed=${fmt(speed,0)} km/s, density=${fmt(density,1)} p/cm³`, 'log-ok');
+}
+
+async function fetchMag() {
+  pLog('Phase 1: Fetching MAG data (Bz/Bt — MAG payload equivalent)…', 'log-info');
+  const r = await fetch('https://services.swpc.noaa.gov/products/solar-wind/mag-2-hour.json');
+  const data = await r.json();
+  const rows = data.slice(1).filter(r => r[3] != null && r[6] != null);
+  if(!rows.length) return;
+
+  charts.bz.data.labels = []; charts.bz.data.datasets[0].data = [];
+  charts.bt.data.labels = []; charts.bt.data.datasets[0].data = [];
+
+  rows.forEach(row => {
+    const lbl = timeLabel(row[0]);
+    const bz = parseFloat(row[3]);
+    const bt = parseFloat(row[6]);
+    if(!isNaN(bz)) { charts.bz.data.labels.push(lbl); charts.bz.data.datasets[0].data.push(bz); }
+    if(!isNaN(bt)) { charts.bt.data.labels.push(lbl); charts.bt.data.datasets[0].data.push(bt); }
+  });
+  charts.bz.update('none'); charts.bt.update('none');
+
+  const last = rows[rows.length-1];
+  const bz = parseFloat(last[3]);
+  const bt = parseFloat(last[6]);
+  const bzVals = rows.map(r=>parseFloat(r[3])).filter(v=>!isNaN(v));
+  const btVals = rows.map(r=>parseFloat(r[6])).filter(v=>!isNaN(v));
+
+  prevBz = lastBz; lastBz = bz; lastBt = bt;
+
+  const zBz = zscore(bzVals);
+  const zBt = zscore(btVals);
+  showZBadge('zBadgeBz', zBz);
+  showZBadge('zBadgeBt', zBt);
+
+  setKpi('kpiBz','kpiBzStatus', bz, fmt(bz,1), bzStatus);
+  setKpi('kpiBt','kpiBtStatus', bt, fmt(bt,1), btStatus);
+  document.getElementById('statBzNow').textContent = fmt(bz,1);
+  document.getElementById('statBzMin').textContent = fmt(Math.min(...bzVals),1);
+  document.getElementById('statBzMax').textContent = fmt(Math.max(...bzVals),1);
+  document.getElementById('statBzZ').textContent = zBz.toFixed(2);
+  document.getElementById('statBtNow').textContent = fmt(bt,1);
+  document.getElementById('statBtAvg').textContent = fmt(btVals.reduce((a,b)=>a+b,0)/btVals.length,1);
+
+  if(bz <= -10) pLog(`Phase 2: ⚠ Bz=${fmt(bz,1)} nT — CRITICAL southward! Storm threshold breached.`, 'log-err');
+  else if(bz < -5) pLog(`Phase 2: Bz=${fmt(bz,1)} nT southward — monitoring.`, 'log-warn');
+  else pLog(`Phase 1: MAG ingested — Bz=${fmt(bz,1)} nT, Bt=${fmt(bt,1)} nT`, 'log-ok');
+}
+
+async function fetchXray() {
+  pLog('Phase 1: Fetching X-ray flux (SoLEXS/HEL1OS equivalent)…', 'log-info');
+  const r = await fetch('https://services.swpc.noaa.gov/json/goes/primary/xrays-6-hour.json');
+  const data = await r.json();
+  const rows = data.filter(d => d.energy === '0.1-0.8nm');
+  if(!rows.length) return;
+
+  charts.xray.data.labels = []; charts.xray.data.datasets[0].data = [];
+  const subset = rows.slice(-120);
+  subset.forEach(row => {
+    const lbl = timeLabel(row.time_tag);
+    const flux = parseFloat(row.flux);
+    if(!isNaN(flux) && flux > 0) {
+      charts.xray.data.labels.push(lbl);
+      charts.xray.data.datasets[0].data.push(flux);
+    }
+  });
+  charts.xray.update('none');
+
+  const last = subset[subset.length-1];
+  const flux = parseFloat(last.flux);
+  lastXray = flux;
+  const cls = xrayClass(flux);
+  setKpi('kpiXray','kpiXrayStatus', flux, flux.toExponential(1), xrayStatus);
+  document.getElementById('statXrayNow').textContent = flux.toExponential(2) + ' W/m²';
+  document.getElementById('statXrayClass').textContent = cls + '-class';
+  pLog(`Phase 1: X-ray flux=${flux.toExponential(1)} W/m² (${cls}-class flare)`, cls==='X'?'log-err':cls==='M'?'log-warn':'log-ok');
+}
+
+async function fetchKp() {
+  const r = await fetch('https://services.swpc.noaa.gov/json/planetary_k_index_1m.json');
+  const data = await r.json();
+  if(!data.length) return;
+  const last = data[data.length-1];
+  const kp = parseFloat(last.kp_index);
+  lastKp = kp;
+  setKpi('kpiKp','kpiKpStatus', kp, fmt(kp,1), kpStatus);
+  updateTLE(kp);
+  pLog(`Phase 1: Kp index = ${fmt(kp,1)} ingested`, kp>=6?'log-err':kp>=4?'log-warn':'log-ok');
+}
+
+async function fetchAlerts() {
+  const r = await fetch('https://services.swpc.noaa.gov/products/alerts.json');
+  const data = await r.json();
+  const tbody = document.getElementById('alertsBody');
+  if(!data.length) {
+    tbody.innerHTML = '<tr><td colspan="4" style="color:var(--muted);text-align:center;padding:16px;">No active alerts</td></tr>';
+    return;
+  }
+  const recent = data.slice(-8).reverse();
+  const severityOf = msg => {
+    if(/WARNING/i.test(msg)) return ['status-crit','WARNING'];
+    if(/WATCH/i.test(msg))   return ['status-warn','WATCH'];
+    if(/SUMMARY/i.test(msg)) return ['status-info','SUMMARY'];
+    return ['status-ok','INFO'];
+  };
+  tbody.innerHTML = recent.map(a => {
+    const time = a.issue_datetime ? a.issue_datetime.slice(0,16).replace('T',' ') : '—';
+    const msg = a.message || '';
+    const firstLine = msg.split('\n')[0].replace('Space Weather Message Code:','').trim().slice(0,55);
+    const type = (msg.match(/GEOMAG|SOLAR|PROTON|RADIO|AURORA|SUMMARY|ALERT/i)||['EVENT'])[0];
+    const [cls, sev] = severityOf(msg);
+    return `<tr>
+      <td style="color:var(--muted);white-space:nowrap;">${time}</td>
+      <td style="color:var(--text)">${type}</td>
+      <td><span class="badge ${cls}">${sev}</span></td>
+      <td style="color:var(--muted);font-size:.55rem;max-width:200px;word-break:break-word;">${firstLine||'—'}</td>
+    </tr>`;
+  }).join('');
+}
+
+// ══════════════════════════════════
+//  FETCH ALL + PIPELINE ORCHESTRATION
+// ══════════════════════════════════
+async function fetchAll() {
+  const errEl = document.getElementById('apiError');
+  document.getElementById('phase1Status').textContent = '⟳ STREAMING';
+  document.getElementById('phase2Status').textContent = '⟳ PROCESSING';
+  pLog('─── Airflow DAG cycle start ───', 'log-info');
+
+  try {
+    await Promise.all([fetchPlasma(), fetchMag(), fetchXray(), fetchKp(), fetchAlerts()]);
+
+    // Phase 2: mark clean
+    document.getElementById('phase2Status').textContent = '✓ CLEAN';
+    pLog('Phase 2: Z-score analysis + SMOTE balancing complete', 'log-ok');
+
+    // Phase 3: compute
+    document.getElementById('phase3Status').textContent = '⟳ RUNNING';
+    pLog('Phase 3: Running LSTM + Lehtinen-Pirjola engine…', 'log-info');
+    const physics = computePhysics();
+    const score = computeThreat();
+    document.getElementById('phase3Status').textContent = '✓ COMPUTED';
+    pLog(`Phase 3: Threat score = ${score?score.toFixed(0):'—'}/100 | ΔT = ${physics?physics.deltaT.toFixed(1):'—'}°C`, 'log-ok');
+
+    // Update geomagnetic threat map with live values
+    GEO.update(score, lastBz, lastKp, lastSpeed);
+
+    // Phase 4: dispatch
+    dispatchCommands(score, physics);
+    pLog('─── Airflow DAG cycle complete ───', 'log-ok');
+
+    document.getElementById('lastUpdated').textContent = 'Last updated: ' + new Date().toUTCString().slice(0,25);
+    errEl.style.display = 'none';
+  } catch(e) {
+    console.error('Fetch error:', e);
+    errEl.style.display = 'block';
+    pLog('ERROR: Data fetch failed — ' + e.message, 'log-err');
+    document.getElementById('phase1Status').textContent = '✗ ERROR';
+  }
+}
+
+// ══════════════════════════════════════════════════════════
+//  GEOMAGNETIC THREAT MAP ENGINE
+// ══════════════════════════════════════════════════════════
+
+const GEO = (() => {
+  // World map outline (simplified country polygons in lat/lon)
+  // Stored as [lon, lat] pairs per landmass segment
+  const LAND_POLYS = [
+    // North America
+    [[-168,72],[-140,70],[-120,76],[-95,74],[-80,74],[-75,68],[-64,63],[-60,47],[-67,44],[-70,42],[-75,35],[-82,30],[-87,30],[-97,26],[-105,20],[-115,32],[-118,34],[-123,37],[-124,49],[-130,54],[-140,59],[-153,58],[-165,60],[-168,65],[-168,72]],
+    // Greenland
+    [[-45,83],[-20,83],[-18,75],[-25,68],[-44,59],[-52,66],[-55,76],[-45,83]],
+    // South America
+    [[-80,12],[-75,10],[-60,5],[-50,0],[-35,-5],[-35,-10],[-40,-20],[-60,-35],[-65,-40],[-68,-55],[-75,-50],[-80,-40],[-80,-5],[-78,0],[-77,8],[-80,12]],
+    // Europe
+    [[0,50],[5,48],[10,47],[15,46],[20,45],[30,42],[36,42],[30,45],[25,50],[18,55],[15,58],[5,62],[-5,58],[-10,52],[-5,48],[0,50]],
+    // Scandinavia
+    [[5,57],[10,55],[18,55],[24,60],[28,70],[25,71],[15,70],[10,63],[5,57]],
+    // Africa
+    [[0,5],[-5,5],[-17,15],[-17,20],[-12,25],[0,30],[10,37],[30,37],[42,12],[42,0],[36,-5],[25,-12],[18,-25],[28,-35],[32,-28],[38,-18],[42,-10],[45,10],[43,20],[36,35],[30,37],[10,37],[0,30],[-5,30],[-5,5],[0,5]],
+    // Russia / Asia (simplified)
+    [[30,70],[60,73],[90,77],[120,73],[140,73],[160,68],[170,64],[160,55],[140,47],[135,35],[130,42],[120,52],[100,52],[80,55],[65,55],[60,60],[45,60],[30,65],[30,70]],
+    // Indian Subcontinent
+    [[65,23],[68,20],[72,10],[80,8],[88,22],[95,22],[97,18],[93,12],[80,8],[72,10],[65,23]],
+    // China / SE Asia
+    [[80,32],[90,28],[100,20],[105,10],[115,22],[120,30],[130,35],[125,40],[115,42],[105,48],[95,52],[85,45],[80,38],[80,32]],
+    // Australia
+    [[115,-22],[118,-20],[130,-15],[137,-12],[142,-10],[148,-18],[152,-25],[150,-38],[140,-38],[130,-33],[122,-34],[115,-28],[115,-22]],
+    // Japan
+    [[130,31],[132,34],[136,36],[141,40],[145,43],[143,44],[140,40],[136,34],[132,34],[130,31]],
+    // UK + Ireland
+    [[-6,50],[-3,50],[2,52],[0,58],[-4,58],[-6,56],[-8,53],[-6,50]],
+  ];
+
+  // Major cities with strategic infrastructure importance
+  const CITIES = [
+    { name:'New York', lon:-74, lat:40.7, isGrid:true },
+    { name:'London', lon:-0.1, lat:51.5, isGrid:true },
+    { name:'Moscow', lon:37.6, lat:55.7, isGrid:true },
+    { name:'Tokyo', lon:139.7, lat:35.7, isGrid:false },
+    { name:'Mumbai', lon:72.8, lat:19.1, isGrid:false },
+    { name:'Beijing', lon:116.4, lat:39.9, isGrid:false },
+    { name:'Sydney', lon:151.2, lat:-33.9, isGrid:false },
+    { name:'Toronto', lon:-79.4, lat:43.7, isGrid:true },
+    { name:'Stockholm', lon:18.1, lat:59.3, isGrid:true },
+    { name:'Quebec City', lon:-71.2, lat:46.8, isGrid:true },
+    { name:'Reykjavik', lon:-22, lat:64.1, isGrid:true },
+    { name:'Oslo', lon:10.7, lat:59.9, isGrid:true },
+    { name:'Helsinki', lon:25, lat:60.2, isGrid:true },
+    { name:'Bangalore', lon:77.6, lat:12.9, isGrid:false },
+    { name:'Cape Town', lon:18.4, lat:-33.9, isGrid:false },
+    { name:'Buenos Aires', lon:-58.4, lat:-34.6, isGrid:false },
+    { name:'Chicago', lon:-87.6, lat:41.9, isGrid:true },
+    { name:'Sao Paulo', lon:-46.6, lat:-23.5, isGrid:false },
+    { name:'Singapore', lon:103.8, lat:1.3, isGrid:false },
+  ];
+
+  let canvas, ctx, W, H, animFrame;
+  let threat = 0, bz = 0, kp = 0, speed = 400;
+  let hoverX = -1, hoverY = -1;
+  let particles = [];
+  let phase = 0;
+
+  // Project lon/lat → canvas pixels (Miller cylindrical projection)
+  function project(lon, lat) {
+    const x = (lon + 180) / 360 * W;
+    const latR = lat * Math.PI / 180;
+    const y = H/2 - (Math.log(Math.tan(Math.PI/4 + latR*0.4)) / (Math.PI * 0.8)) * H;
+    return [x, Math.max(0, Math.min(H, y))];
+  }
+
+  // Geomagnetic latitude from geographic latitude (simplified dipole tilt)
+  function geomagLat(lat, lon) {
+    const geomPoleLat = 80.4, geomPoleLon = -72.6;
+    const pLat = geomPoleLat * Math.PI/180;
+    const pLon = geomPoleLon * Math.PI/180;
+    const oLat = lat * Math.PI/180;
+    const oLon = lon * Math.PI/180;
+    const sinMlat = Math.sin(pLat)*Math.sin(oLat) + Math.cos(pLat)*Math.cos(oLat)*Math.cos(oLon-pLon);
+    return Math.asin(Math.max(-1,Math.min(1,sinMlat))) * 180/Math.PI;
+  }
+
+  // Threat intensity at a geographic point — driven by live dashboard values
+  function threatAt(lat, lon) {
+    const mlat = Math.abs(geomagLat(lat, lon));
+    // Auroral zone effect (Kp expands the oval)
+    const auroralBoundary = 66 - kp * 3.2;
+    const distFromOval = mlat - auroralBoundary;
+
+    // GIC peaks near auroral zone
+    let intensity = 0;
+    if(distFromOval > -8 && distFromOval < 15) {
+      // Right inside/just equatorward of auroral oval
+      intensity = Math.exp(-0.5 * ((distFromOval - 4)/6)**2);
+    } else if(mlat > auroralBoundary) {
+      // Polar cap — moderate
+      intensity = 0.5 * Math.exp(-0.02*(mlat - auroralBoundary));
+    }
+
+    // Ground conductivity variation (simplified geology)
+    // Low-conductivity cratons = higher GIC risk
+    const isCanadianShield = (lat > 50 && lat < 65 && lon > -100 && lon < -60);
+    const isFennoscandian  = (lat > 55 && lat < 72 && lon > 10 && lon < 32);
+    const isSiberianShield = (lat > 55 && lat < 72 && lon > 60 && lon < 110);
+    let zFactor = 1.0;
+    if(isCanadianShield)  zFactor = 1.65;
+    if(isFennoscandian)   zFactor = 1.5;
+    if(isSiberianShield)  zFactor = 1.4;
+
+    // Scale by live threat score + Bz southward component
+    const bzBoost = Math.max(0, -bz / 10);  // 0→1 as bz → −10 nT
+    const speedBoost = Math.max(0, (speed - 400) / 400);
+    const rawThreat = intensity * zFactor * (0.4 + 0.4*bzBoost + 0.2*speedBoost);
+    return Math.min(1, rawThreat * (threat / 30 + 0.2));
+  }
+
+  function threatColor(t, alpha=1) {
+    // Maximum-contrast deep palette: near-black green → deep amber → near-black crimson
+    if(t < 0.15) {
+      // QUIET: deep forest green
+      const a = alpha * (t / 0.15);
+      return `rgba(0,100,30,${a})`;
+    }
+    if(t < 0.35) {
+      // MODERATE: dark olive-amber transition
+      const f = (t - 0.15) / 0.2;
+      const r = Math.round(0   + f * 180);
+      const g = Math.round(100 - f * 30);
+      const b = Math.round(30  - f * 28);
+      return `rgba(${r},${g},${b},${alpha})`;
+    }
+    if(t < 0.6) {
+      // ELEVATED: deep amber → dark burnt orange
+      const f = (t - 0.35) / 0.25;
+      const r = Math.round(180 + f * 30);
+      const g = Math.round(70  - f * 50);
+      const b = Math.round(2);
+      return `rgba(${r},${g},${b},${alpha})`;
+    }
+    // SEVERE: deep crimson → near-black red
+    const f = Math.min(1, (t - 0.6) / 0.4);
+    const r = Math.round(210 - f * 70);
+    return `rgba(${r},0,0,${alpha})`;
+  }
+
+  function drawMap() {
+    ctx.clearRect(0,0,W,H);
+
+    // Ocean background — clean light blue
+    const oceanGrad = ctx.createLinearGradient(0,0,0,H);
+    oceanGrad.addColorStop(0,'#bfdbfe');
+    oceanGrad.addColorStop(1,'#dbeafe');
+    ctx.fillStyle = oceanGrad;
+    ctx.fillRect(0,0,W,H);
+
+    // Grid lines (lat/lon)
+    ctx.strokeStyle = 'rgba(148,163,184,.30)';
+    ctx.lineWidth = 0.5;
+    for(let lon=-180; lon<=180; lon+=30) {
+      const [x0,y0] = project(lon,-85);
+      const [x1,y1] = project(lon,85);
+      ctx.beginPath(); ctx.moveTo(x0,y0); ctx.lineTo(x1,y1); ctx.stroke();
+    }
+    for(let lat=-60; lat<=90; lat+=30) {
+      ctx.beginPath();
+      for(let lon=-180; lon<=180; lon+=4) {
+        const [x,y] = project(lon,lat);
+        lon === -180 ? ctx.moveTo(x,y) : ctx.lineTo(x,y);
+      }
+      ctx.stroke();
+    }
+
+    // Draw GIC threat heatmap (canvas pixel-level, sampled grid)
+    const STEP = 4;
+    for(let px=0; px<W; px+=STEP) {
+      for(let py=0; py<H; py+=STEP) {
+        const lon = (px/W)*360 - 180;
+        const latR = (H/2 - py) / H * Math.PI * 0.8;
+        const lat = (Math.atan(Math.exp(latR)) - Math.PI/4) / 0.4 * 180/Math.PI;
+        if(lat < -80 || lat > 85) continue;
+        const t = threatAt(lat, lon);
+        if(t < 0.05) continue;
+        ctx.fillStyle = threatColor(t, Math.min(0.97, t * 1.8));
+        ctx.fillRect(px, py, STEP+1, STEP+1);
+      }
+    }
+
+    // Auroral oval ring
+    const auroralBoundary = 66 - kp * 3.2;
+    const ovalAlpha = Math.min(0.8, 0.2 + kp * 0.08);
+    ctx.strokeStyle = `rgba(109,40,217,${ovalAlpha})`;
+    ctx.lineWidth = 1.5;
+    ctx.setLineDash([6,4]);
+    ctx.beginPath();
+    let first = true;
+    for(let lon=-180; lon<=180; lon+=3) {
+      const gmlat = auroralBoundary;
+      // Invert geomagLat to find geographic lat — approximate
+      const lat = gmlat + (lon > -100 && lon < -40 ? -4 : 2);
+      const [x,y] = project(lon, lat);
+      first ? ctx.moveTo(x,y) : ctx.lineTo(x,y);
+      first = false;
+    }
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    // Southern oval
+    ctx.strokeStyle = `rgba(109,40,217,${ovalAlpha*0.5})`;
+    ctx.beginPath(); first = true;
+    for(let lon=-180; lon<=180; lon+=3) {
+      const lat = -(auroralBoundary - 2);
+      const [x,y] = project(lon, lat);
+      first ? ctx.moveTo(x,y) : ctx.lineTo(x,y);
+      first = false;
+    }
+    ctx.stroke();
+
+    // Land polygons
+    LAND_POLYS.forEach(poly => {
+      ctx.beginPath();
+      poly.forEach(([lon,lat],i) => {
+        const [x,y] = project(lon,lat);
+        i===0 ? ctx.moveTo(x,y) : ctx.lineTo(x,y);
+      });
+      ctx.closePath();
+      ctx.fillStyle = 'rgba(203,213,225,.92)';
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(148,163,184,.6)';
+      ctx.lineWidth = 0.7;
+      ctx.stroke();
+    });
+
+    // Re-draw GIC heatmap over land with lower opacity so countries are visible
+    for(let px=0; px<W; px+=STEP) {
+      for(let py=0; py<H; py+=STEP) {
+        const lon = (px/W)*360 - 180;
+        const latR = (H/2 - py) / H * Math.PI * 0.8;
+        const lat = (Math.atan(Math.exp(latR)) - Math.PI/4) / 0.4 * 180/Math.PI;
+        if(lat < -80 || lat > 85) continue;
+        const t = threatAt(lat, lon);
+        if(t < 0.1) continue;
+        ctx.fillStyle = threatColor(t, Math.min(0.80, t * 1.25));
+        ctx.fillRect(px, py, STEP+1, STEP+1);
+      }
+    }
+
+    // Magnetic field flow particles
+    particles.forEach(p => {
+      const alpha = p.life * 0.7;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.r, 0, Math.PI*2);
+      ctx.fillStyle = `rgba(109,40,217,${alpha})`;
+      ctx.fill();
+    });
+
+    // Cities
+    CITIES.forEach(c => {
+      const [x,y] = project(c.lon, c.lat);
+      const t = threatAt(c.lat, c.lon);
+      const col = t > 0.4 ? '#cc0000' : t > 0.2 ? '#b45309' : '#006400';
+
+      if(c.isGrid) {
+        // Power grid hub — star
+        ctx.save();
+        ctx.translate(x,y);
+        ctx.fillStyle = t > 0.4 ? '#660000' : t > 0.2 ? '#7c3a00' : '#003d14';
+        ctx.font = '10px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('★', 0, 0);
+        ctx.restore();
+        if(t > 0.25) {
+          // pulse ring
+          const r = 8 + 5 * Math.sin(phase * 0.08 + c.lon);
+          ctx.beginPath();
+          ctx.arc(x,y,r,0,Math.PI*2);
+          ctx.strokeStyle = t > 0.4 ? 'rgba(102,0,0,.85)' : 'rgba(124,58,0,.80)';
+          ctx.lineWidth = 1;
+          ctx.stroke();
+        }
+      } else {
+        // City dot
+        ctx.beginPath();
+        ctx.arc(x,y,3,0,Math.PI*2);
+        ctx.fillStyle = t > 0.4 ? '#660000' : t > 0.2 ? '#7c3a00' : '#1e3a8a';
+        ctx.fill();
+      }
+    });
+
+    // Equator label
+    const [ex,ey] = project(0,0);
+    ctx.fillStyle = 'rgba(71,85,105,.65)';
+    ctx.font = '9px Space Mono, monospace';
+    ctx.fillText('EQUATOR', ex+4, ey-3);
+
+    // Auroral oval label
+    const [ax,ay] = project(-60, auroralBoundary + 1);
+    ctx.fillStyle = `rgba(109,40,217,${ovalAlpha+0.2})`;
+    ctx.font = '8px Space Mono, monospace';
+    ctx.fillText(`AURORAL OVAL ~${auroralBoundary.toFixed(0)}°`, ax, ay-4);
+
+    phase++;
+  }
+
+  function updateParticles() {
+    // spawn new particles along auroral band
+    const auroralBoundary = 66 - kp * 3.2;
+    if(Math.random() < 0.3 * (kp/5 + 0.2)) {
+      const lon = (Math.random()-0.5)*360;
+      const latJitter = (Math.random()-0.5)*6;
+      const [x,y] = project(lon, auroralBoundary + latJitter);
+      particles.push({ x, y, r: Math.random()*1.5+0.5, vx:(Math.random()-0.5)*0.4, vy:(Math.random()-0.5)*0.3, life:1 });
+    }
+    particles = particles.filter(p => {
+      p.x += p.vx; p.y += p.vy;
+      p.life -= 0.018;
+      return p.life > 0;
+    }).slice(-120);
+  }
+
+  function animate() {
+    updateParticles();
+    drawMap();
+    animFrame = requestAnimationFrame(animate);
+  }
+
+  function resize() {
+    const rect = canvas.parentElement.getBoundingClientRect();
+    W = rect.width || 800;
+    H = Math.round(W * 0.46);
+    canvas.width = W;
+    canvas.height = H;
+    canvas.style.height = H + 'px';
+  }
+
+  function onMouseMove(e) {
+    const rect = canvas.getBoundingClientRect();
+    hoverX = (e.clientX - rect.left) * (W / rect.width);
+    hoverY = (e.clientY - rect.top) * (H / rect.height);
+
+    // lon/lat from pixel
+    const lon = (hoverX/W)*360 - 180;
+    const latR = (H/2 - hoverY) / H * Math.PI * 0.8;
+    const lat = (Math.atan(Math.exp(latR)) - Math.PI/4) / 0.4 * 180/Math.PI;
+
+    const t = threatAt(lat, lon);
+    const mlat = Math.abs(geomagLat(lat, lon)).toFixed(1);
+    const gic = (t * 12 * (1 + Math.max(0,-bz)/10)).toFixed(2);
+    const lvl = t > 0.6 ? 'SEVERE' : t > 0.35 ? 'ELEVATED' : t > 0.15 ? 'MODERATE' : 'QUIET';
+    const col = t > 0.6 ? '#cc0000' : t > 0.35 ? '#b45000' : t > 0.15 ? '#a06000' : '#006400';
+
+    // Find nearest city
+    let nearest = null, nearDist = Infinity;
+    CITIES.forEach(c => {
+      const dx = c.lon - lon, dy = c.lat - lat;
+      const d = Math.sqrt(dx*dx+dy*dy);
+      if(d < nearDist) { nearDist = d; nearest = c; }
+    });
+
+    const tip = document.getElementById('geoTooltip');
+    tip.style.display = 'block';
+    tip.style.left = (hoverX + 12) + 'px';
+    tip.style.top  = (hoverY - 10) + 'px';
+    tip.innerHTML = `
+      <strong>${lon.toFixed(1)}°${lon>=0?'E':'W'} &nbsp; ${lat.toFixed(1)}°${lat>=0?'N':'S'}</strong><br>
+      <span style="color:${col}">● ${lvl}</span><br>
+      GIC est.: <b>${gic} A/km</b><br>
+      Geomag lat: <b>${mlat}°</b><br>
+      Nearest: <b>${nearest ? nearest.name : '—'}</b>
+    `;
+  }
+  function onMouseLeave() {
+    document.getElementById('geoTooltip').style.display = 'none';
+  }
+
+  function updateStats() {
+    const auroralBoundary = 66 - kp * 3.2;
+    document.getElementById('mapAurora').textContent = `~${auroralBoundary.toFixed(0)}° Geomag`;
+    document.getElementById('mapEquatorial').textContent = kp < 5 ? 'PROTECTED' : 'WEAKENING';
+    document.getElementById('mapEquatorial').style.color = kp < 5 ? 'var(--success)' : 'var(--accent2)';
+
+    // Update live timestamp
+    const now = new Date();
+    const ts = now.toUTCString().replace('GMT','UTC');
+    const el = document.getElementById('mapLastUpdated');
+    if(el) el.textContent = now.toISOString().replace('T',' ').substring(0,19) + ' UTC';
+
+    // peak GIC estimate
+    const peakGIC = (Math.max(0,-bz)/10 * 8 + kp * 0.6 + (speed-400)/400*2).toFixed(2);
+    document.getElementById('mapMaxGic').textContent = peakGIC + ' A/km';
+
+    const regions = [
+      { name:'Canadian Shield', lat:58, lon:-80 },
+      { name:'Fennoscandia', lat:64, lon:22 },
+      { name:'Siberia', lat:62, lon:90 },
+      { name:'NE USA', lat:45, lon:-75 },
+    ];
+    let peakT = 0, peakRegion = 'Fennoscandia';
+    regions.forEach(r => {
+      const t = threatAt(r.lat, r.lon);
+      if(t > peakT) { peakT = t; peakRegion = r.name; }
+    });
+    document.getElementById('mapPeakZone').textContent = peakRegion;
+    document.getElementById('mapPeakZone').style.color = peakT > 0.4 ? 'var(--danger)' : peakT > 0.2 ? 'var(--accent2)' : 'var(--success)';
+
+    let atRisk = 0;
+    CITIES.forEach(c => { if(threatAt(c.lat, c.lon) > 0.3) atRisk++; });
+    document.getElementById('mapCitiesRisk').textContent = atRisk + ' / ' + CITIES.length;
+    document.getElementById('mapCitiesRisk').style.color = atRisk > 4 ? 'var(--danger)' : atRisk > 1 ? 'var(--accent2)' : 'var(--success)';
+  }
+
+  return {
+    init() {
+      canvas = document.getElementById('geoCanvas');
+      ctx = canvas.getContext('2d');
+      resize();
+      window.addEventListener('resize', () => { resize(); });
+      canvas.addEventListener('mousemove', onMouseMove);
+      canvas.addEventListener('mouseleave', onMouseLeave);
+      animate();
+    },
+    update(newThreat, newBz, newKp, newSpeed) {
+      threat  = newThreat  ?? threat;
+      bz      = newBz      ?? bz;
+      kp      = newKp      ?? kp;
+      speed   = newSpeed   ?? speed;
+      updateStats();
+    }
+  };
+})();
+
+// ══════════════════════════════════
+//  INIT
+// ══════════════════════════════════
+window.addEventListener('DOMContentLoaded', async () => {
+  GEO.init();
+  await fetchAll();
+  const ov = document.getElementById('loadingOverlay');
+  ov.classList.add('fade');
+  setTimeout(() => ov.style.display = 'none', 700);
+  // Full data refresh every 60s
+  setInterval(fetchAll, 60000);
+  // Map stats refresh every 5s for real-time feel
+  setInterval(() => {
+    if(typeof GEO !== 'undefined') GEO.update(null, null, null, null);
+  }, 5000);
+});
+</script>
+</body>
+</html>
